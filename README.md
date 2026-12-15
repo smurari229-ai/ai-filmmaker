@@ -9,7 +9,8 @@ A free-first Next.js workspace for turning a creative brief into a structured vi
 - Structured scene breakdown with timings, shot directions and draft narration.
 - 30s–180s plans with 4, 6 or 8 scenes.
 - Save, reopen and delete up to 30 projects in browser local storage.
-- Export a project as JSON, a production shotlist in Markdown and a timed subtitle draft in SRT format.\n- Scene-level camera/lens direction, movement, image-prompt drafts and sound direction.
+- Export a project as JSON, a production shotlist in Markdown and a timed subtitle draft in SRT format.
+- Scene-level camera/lens direction, movement, image-prompt drafts and sound direction.
 - No provider API key, paid service or external AI call is required for this milestone.
 
 ## Important limitations
