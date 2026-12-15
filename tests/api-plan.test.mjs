@@ -1,0 +1,114 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+
+let server;
+let baseUrl;
+let output = "";
+
+async function freePort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => probe.once("error", reject).listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  if (!address || typeof address === "string") throw new Error("Could not allocate a test port");
+  await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()));
+  return address.port;
+}
+
+before(async () => {
+  const port = await freePort();
+  baseUrl = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+    env: { ...process.env, NODE_ENV: "production" },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  server.stdout.on("data", chunk => { output += chunk.toString(); });
+  server.stderr.on("data", chunk => { output += chunk.toString(); });
+
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Next.js server exited early:\n${output}`);
+    try {
+      const response = await fetch(baseUrl);
+      if (response.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error(`Next.js server did not become ready:\n${output}`);
+});
+
+after(() => {
+  if (server && server.exitCode === null) server.kill("SIGTERM");
+});
+
+test("rejects malformed JSON", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{"
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /valid JSON/i);
+});
+
+test("rejects non-object request bodies", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: "[]"
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /JSON object/i);
+});
+
+test("rejects a brief that is too short", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "short" })
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /at least 8 characters/i);
+});
+
+test("creates a bounded storyboard with the requested language and format", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      prompt: "A cinematic launch film for a family bakery",
+      format: "Product Advertisement",
+      duration: "60 seconds",
+      language: "Hinglish",
+      ratio: "9:16 Vertical",
+      tone: "Emotional"
+    })
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.project.language, "Hinglish");
+  assert.equal(data.project.format, "Product Advertisement");
+  assert.equal(data.project.durationSeconds, 60);
+  assert.equal(data.scenes.length, 6);
+  assert.equal(data.planner.usesExternalAI, false);
+  assert.match(data.disclaimer, /not AI-generated media/i);
+  for (const scene of data.scenes) {
+    assert.ok(scene.id);
+    assert.ok(scene.durationSeconds > 0);
+    assert.ok(scene.voice.length > 0);
+    assert.ok(scene.imagePrompt.length > 0);
+  }
+});
+
+test("clamps unsupported durations to the safe maximum", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "A story about a mountain rescue", duration: "999 seconds" })
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.project.durationSeconds, 180);
+  assert.equal(data.scenes.length, 8);
+});
+
+test("rejects oversized request bodies", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "x".repeat(12_100) })
+  });
+  assert.equal(response.status, 413);
+});
