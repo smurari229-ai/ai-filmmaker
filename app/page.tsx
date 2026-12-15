@@ -146,7 +146,7 @@ export default function Home() {
     if (!scenes.length) return;
     const payload = {
       app: "FrameForge",
-      version: "0.2.0",
+      version: "0.3.0",
       exportedAt: new Date().toISOString(),
       project: { prompt, format, duration, language, ratio, tone },
       scenes,
