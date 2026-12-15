@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+
+type PlanInput = {
+  prompt?: string;
+  format?: string;
+  duration?: string;
+  language?: string;
+  ratio?: string;
+  tone?: string;
+};
+
+const copy = {
+  Hindi: {
+    hook: "एक मजबूत शुरुआती दृश्य दर्शक का ध्यान खींचता है।",
+    context: "समस्या या दुनिया को साफ़ तरीके से स्थापित करें।",
+    tension: "चुनौती को एक मानवीय और यादगार पल में दिखाएँ।",
+    shift: "एक नया संकेत कहानी की दिशा बदलता है।",
+    solution: "समाधान या मुख्य विचार को स्पष्ट रूप से सामने लाएँ।",
+    detail: "करीबी शॉट्स में ज़रूरी खूबियाँ और अनुभव दिखाएँ।",
+    result: "नतीजे से बदलाव को समझाएँ।",
+    cta: "एक साफ़ और यादगार अगले कदम के साथ समाप्त करें।",
+    voice: ["रुकिए, यह कहानी एक नए विचार से शुरू होती है।","हर दिन एक चुनौती सामने आती है।","लेकिन सही रास्ता मिल जाए, तो बदलाव संभव है।","अब एक नया नज़रिया सामने आता है।","मिलिए उस समाधान से, जो काम को आसान बनाता है।","हर छोटी बात मिलकर बड़ा अनुभव बनाती है।","नतीजा साफ़ है — बेहतर तरीका, बेहतर अनुभव।","आज ही अगला कदम उठाइए।"]
+  },
+  Hinglish: {
+    hook: "Strong opening visual se viewer ka attention capture karein.",
+    context: "Problem aur setting ko clearly establish karein.",
+    tension: "Challenge ko ek relatable human moment mein dikhayein.",
+    shift: "Ek visual shift story ko nayi direction deta hai.",
+    solution: "Main idea ya solution ko clearly reveal karein.",
+    detail: "Close-up shots mein important details dikhayein.",
+    result: "Result se transformation ko prove karein.",
+    cta: "Clear next step ke saath memorable ending dein.",
+    voice: ["Rukiye, yeh story ek naye idea se shuru hoti hai.","Har din ek nayi challenge saamne aati hai.","Lekin sahi raasta mile, toh change possible hai.","Ab ek naya perspective saamne aata hai.","Yeh solution kaam ko simple banata hai.","Har chhoti detail milkar better experience banati hai.","Result hai ek smarter aur better experience.","Aaj hi apna next step lijiye."]
+  },
+  English: {
+    hook: "Open with a striking visual that earns the viewer's attention.",
+    context: "Establish the setting, audience, and central problem.",
+    tension: "Show the challenge through a relatable human moment.",
+    shift: "Introduce a visual turn that changes the story's direction.",
+    solution: "Reveal the central idea or solution with clarity.",
+    detail: "Use close-up shots to show the details that matter.",
+    result: "Demonstrate the outcome and the transformation.",
+    cta: "Close with one memorable and specific next step.",
+    voice: ["Wait — this story starts with a fresh idea.","Every day brings a new challenge.","With the right path, meaningful change is possible.","A new perspective changes the direction.","This solution makes the work simpler.","Small details create a better experience.","The result is a smarter, clearer experience.","Take your next step today."]
+  }
+};
+
+const titles = ["The Hook","The Context","The Challenge","The Shift","The Solution","The Details","The Result","The Call to Action"];
+const keys = ["hook","context","tension","shift","solution","detail","result","cta"] as const;
+
+export async function POST(request: Request) {
+  let body: PlanInput;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Please send a valid JSON creative brief." }, { status: 400 });
+  }
+
+  const prompt = body.prompt?.trim().slice(0, 1000);
+  if (!prompt || prompt.length < 8) {
+    return NextResponse.json({ error: "Please describe your video in at least 8 characters." }, { status: 400 });
+  }
+
+  const language = body.language === "Hinglish" || body.language === "English" ? body.language : "Hindi";
+  const durationSeconds = Math.min(180, Math.max(15, Number.parseInt(body.duration ?? "60", 10) || 60));
+  const sceneCount = durationSeconds <= 30 ? 4 : durationSeconds <= 60 ? 6 : 8;
+  const selected = copy[language];
+  const words = prompt.replace(/[.,!?;:]/g, " ").split(/\s+/).filter(Boolean);
+  const subject = words.slice(0, 12).join(" ");
+  const tone = (body.tone ?? "Cinematic").slice(0, 40);
+  const format = (body.format ?? "YouTube Short").slice(0, 60);
+  const ratio = (body.ratio ?? "9:16 Vertical").slice(0, 30);
+  const secondsPerScene = durationSeconds / sceneCount;
+
+  const scenes = Array.from({ length: sceneCount }, (_, index) => {
+    const key = keys[Math.round(index * (keys.length - 1) / (sceneCount - 1))];
+    const start = Math.round(index * secondsPerScene);
+    const end = Math.round((index + 1) * secondsPerScene);
+    const visual = selected[key];
+    return {
+      id: `scene-${index + 1}`,
+      title: titles[Math.round(index * (titles.length - 1) / (sceneCount - 1))],
+      time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}–${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`,
+      durationSeconds: end - start,
+      visual: `${visual} Subject: “${subject}”. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
+      voice: selected.voice[Math.round(index * 7 / (sceneCount - 1))],
+      mood: tone,
+      shot: ["Wide establishing shot","Medium shot","Close-up","Tracking transition","Hero reveal","Detail montage","Result shot","Closing frame"][Math.round(index * 7 / (sceneCount - 1))]
+    };
+  });
+
+  return NextResponse.json({
+    project: { prompt, format, durationSeconds, language, ratio, tone },
+    scenes,
+    planner: { mode: "local-template", label: "Local production planner", usesExternalAI: false },
+    disclaimer: "This is a structured production outline generated with local templates. It is not AI-generated media, and no images, audio, or video files have been rendered."
+  });
+}
