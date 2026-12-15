@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   const prompt = promptInput.slice(0, 1000);
   const language = pick(input.language, ["Hindi", "Hinglish", "English"], "Hindi") as PlanInput["language"];
   const durationValue = typeof input.duration === "string" ? input.duration : "60 seconds";
-  const durationMatch = durationValue.match(/^\\s*(\\d{1,3})\\s*(?:seconds?)?\\s*$/i);
+  const durationMatch = durationValue.match(/^\s*(\d{1,3})\s*(?:seconds?)?\s*$/i);
   const durationSeconds = Math.min(180, Math.max(15, durationMatch ? Number(durationMatch[1]) : 60));
   const tone = pick(input.tone, allowedTones, "Cinematic");
   const format = pick(input.format, allowedFormats, "YouTube Short");
@@ -84,9 +84,6 @@ export async function POST(request: Request) {
   const selected = copy[language];
   const words = prompt.replace(/[.,!?;:]/g, " ").split(/\s+/).filter(Boolean);
   const subject = words.slice(0, 12).join(" ");
-  const tone = (body.tone ?? "Cinematic").slice(0, 40);
-  const format = (body.format ?? "YouTube Short").slice(0, 60);
-  const ratio = (body.ratio ?? "9:16 Vertical").slice(0, 30);
   const secondsPerScene = durationSeconds / sceneCount;
 
   const cameraSet = ["24mm wide lens, deep focus","35mm lens, natural perspective","50mm lens, shallow depth of field","35mm lens, controlled composition","50mm hero close-up","85mm macro detail","35mm balanced medium-wide","50mm locked-off closing frame"];
