@@ -42,6 +42,22 @@ after(() => {
   if (server && server.exitCode === null) server.kill("SIGTERM");
 });
 
+
+test("reports integration readiness without exposing secrets", async () => {
+  const response = await fetch(`${baseUrl}/api/status`);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.planner.available, true);
+  assert.equal(data.planner.usesExternalAI, false);
+  assert.equal(data.security.secretsExposed, false);
+  assert.equal(data.integrations.images.ready, false);
+  assert.equal(data.integrations.voice.ready, false);
+  assert.equal(data.integrations.video.ready, false);
+  assert.equal(data.integrations.rendering.ready, false);
+  assert.equal(JSON.stringify(data).includes("OPENAI_API_KEY"), false);
+  assert.equal(JSON.stringify(data).includes("GEMINI_API_KEY"), false);
+});
+
 test("rejects malformed JSON", async () => {
   const response = await fetch(`${baseUrl}/api/plan`, {
     method: "POST", headers: { "content-type": "application/json" }, body: "{"
