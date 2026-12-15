@@ -12,6 +12,10 @@ type Scene = {
   voice: string;
   mood: string;
   shot: string;
+  camera: string;
+  movement: string;
+  audio: string;
+  imagePrompt: string;
 };
 type Project = {
   id: string;
@@ -130,6 +134,14 @@ export default function Home() {
     }
   };
 
+  const exportShotlist = () => {
+    if (!scenes.length) return;
+    const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-shotlist.md"; anchor.click(); URL.revokeObjectURL(url);
+  };
+
   const exportPlan = () => {
     if (!scenes.length) return;
     const payload = {
@@ -162,7 +174,7 @@ export default function Home() {
     <section className="main">
       <header className="topbar">Workspace <span>/</span> <b>Video Studio</b><label>● LOCAL PLANNER</label></header>
       <div className="content">
-        <div className="heading"><div><small>✦ YOUR CREATIVE WORKSPACE</small><h1>Turn ideas into <em>cinema.</em></h1><p>Build a structured production plan, save it and export it.</p></div><span className="tag">FRAMEFORGE　·　MVP 0.2</span></div>
+        <div className="heading"><div><small>✦ YOUR CREATIVE WORKSPACE</small><h1>Turn ideas into <em>cinema.</em></h1><p>Build a structured production plan, save it and export it.</p></div><span className="tag">FRAMEFORGE　·　MVP 0.3</span></div>
         <div className="grid">
           <section className="panel">
             <div className="panelHead"><h2><i>01</i> Describe your video</h2><small>CREATIVE BRIEF</small></div>
@@ -185,7 +197,7 @@ export default function Home() {
             <div className="panelHead"><h2><i>02</i> Production preview</h2><small className="green">● PLAN STATUS</small></div>
             <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{scenes.length ? "PRODUCTION PLAN READY" : "YOUR STORY STARTS HERE"}</b><small>{scenes.length ? `${scenes.length} scenes · Outline only` : "Describe an idea to get started"}</small></div><small className="corner">NO VIDEO RENDERED</small></div>
             <div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
-            <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button></div>
+            <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button><button className="secondary" onClick={exportShotlist} disabled={!scenes.length}><Download size={15}/> Shotlist MD</button></div>
           </section>
         </div>
 
@@ -193,7 +205,7 @@ export default function Home() {
           <div className="storyHead"><div><small>✦ PRODUCTION BLUEPRINT</small><h2>Scene breakdown <span>{scenes.length} scenes</span></h2></div><button onClick={exportPlan}><Download size={15}/> Export plan</button></div>
           <div className="storyGrid">
             <div className="sceneList">{scenes.map((scene, index) => <button key={scene.id} className={active === index ? "selected" : ""} onClick={() => setActive(index)}><span className="sceneNo">{String(index + 1).padStart(2, "0")}</span><span><b>{scene.title}</b><small>{scene.time}</small></span><span>›</span></button>)}</div>
-            {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><small>MOOD: {activeScene.mood} · Draft narration, not audio</small></div></div></div>}
+            {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><small>MOOD: {activeScene.mood} · Draft narration, not audio</small></div><div className="productionNotes"><b>CAMERA & MOVEMENT</b><p>{activeScene.camera} · {activeScene.movement}</p><b>IMAGE PROMPT DRAFT</b><p>{activeScene.imagePrompt}</p><b>SOUND DIRECTION</b><p>{activeScene.audio}</p></div></div></div>}
           </div>
         </section>}
 
@@ -203,7 +215,7 @@ export default function Home() {
         </section>
 
         <div className="pipeline"><small>PRODUCTION PIPELINE</small><div><span>✦ <b>Brief & storyboard</b><em>Local planner available</em></span><span>▧ <b>Scene images</b><em>Not connected</em></span><span>♫ <b>Voice & sound</b><em>Not connected</em></span><span>▣ <b>Final MP4 render</b><em>Not connected</em></span></div></div>
-        <footer>FRAMEFORGE STUDIO <span>Built for stories worth watching.</span><span>MVP 0.2.0 · Honest preview</span></footer>
+        <footer>FRAMEFORGE STUDIO <span>Built for stories worth watching.</span><span>MVP 0.3.0 · Honest preview</span></footer>
       </div>
     </section>
   </main>;
