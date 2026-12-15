@@ -53,9 +53,10 @@ The response includes project settings, scene objects and an explicit planner di
 npm run lint
 npx tsc --noEmit
 npm run build
+npm test
 ```
 
-GitHub Actions runs these checks for pushes and pull requests to `main`.
+GitHub Actions runs lint, type checking, the production build and API integration tests for pushes and pull requests to `main`. The API tests start the built production server and verify request validation, storyboard shape and duration/body-size limits.
 
 ## Planned milestones
 
