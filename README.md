@@ -2,14 +2,14 @@
 
 A free-first Next.js workspace for turning a creative brief into a structured video production outline.
 
-## Current milestone: 0.2.0
+## Current milestone: 0.3.0
 
 - Responsive creative brief form for format, duration, language, aspect ratio and visual tone.
 - Server-side local-template planner at `POST /api/plan`.
 - Structured scene breakdown with timings, shot directions and draft narration.
 - 30s–180s plans with 4, 6 or 8 scenes.
 - Save, reopen and delete up to 30 projects in browser local storage.
-- Export a project as JSON.
+- Export a project as JSON and a production shotlist in Markdown.\n- Scene-level camera/lens direction, movement, image-prompt drafts and sound direction.
 - No provider API key, paid service or external AI call is required for this milestone.
 
 ## Important limitations
