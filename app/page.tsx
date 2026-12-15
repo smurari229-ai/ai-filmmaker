@@ -142,6 +142,25 @@ export default function Home() {
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-shotlist.md"; anchor.click(); URL.revokeObjectURL(url);
   };
 
+  const exportSubtitles = () => {
+    if (!scenes.length) return;
+    const stamp = (seconds: number) => {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const wholeSeconds = seconds % 60;
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")},000`;
+    };
+    let cursor = 0;
+    const entries = scenes.map((scene, index) => {
+      const start = cursor;
+      cursor += scene.durationSeconds;
+      return `${index + 1}\\n${stamp(start)} --> ${stamp(cursor)}\\n${scene.voice}\\n`;
+    });
+    const blob = new Blob([entries.join("\\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-subtitle-draft.srt"; anchor.click(); URL.revokeObjectURL(url);
+  };
+
   const exportPlan = () => {
     if (!scenes.length) return;
     const payload = {
@@ -197,7 +216,7 @@ export default function Home() {
             <div className="panelHead"><h2><i>02</i> Production preview</h2><small className="green">● PLAN STATUS</small></div>
             <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{scenes.length ? "PRODUCTION PLAN READY" : "YOUR STORY STARTS HERE"}</b><small>{scenes.length ? `${scenes.length} scenes · Outline only` : "Describe an idea to get started"}</small></div><small className="corner">NO VIDEO RENDERED</small></div>
             <div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
-            <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button><button className="secondary" onClick={exportShotlist} disabled={!scenes.length}><Download size={15}/> Shotlist MD</button></div>
+            <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button><button className="secondary" onClick={exportShotlist} disabled={!scenes.length}><Download size={15}/> Shotlist MD</button><button className="secondary" onClick={exportSubtitles} disabled={!scenes.length}><Download size={15}/> Subtitle SRT</button></div>
           </section>
         </div>
 
