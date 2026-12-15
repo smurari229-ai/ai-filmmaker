@@ -72,6 +72,9 @@ export async function POST(request: Request) {
   const ratio = (body.ratio ?? "9:16 Vertical").slice(0, 30);
   const secondsPerScene = durationSeconds / sceneCount;
 
+  const cameraSet = ["24mm wide lens, deep focus","35mm lens, natural perspective","50mm lens, shallow depth of field","35mm lens, controlled composition","50mm hero close-up","85mm macro detail","35mm balanced medium-wide","50mm locked-off closing frame"];
+  const movementSet = ["Slow push-in to establish the subject","Gentle lateral dolly revealing the setting","Subtle handheld movement to add human tension","Smooth pan following the turning point","Controlled push-in for the reveal","Short macro slider move across key details","Slow pull-back to reveal the outcome","Static composed frame with a clean end hold"];
+  const audioSet = ["Soft atmospheric opening with a restrained impact","Low ambient bed; keep narration clear","Build a subtle pulse and natural room tone","Use a short transition swell without overpowering speech","Warm tonal lift at the reveal","Light tactile foley matching the close-up details","Resolve the music into a confident, calm bed","Finish with a brief sonic logo or clean silence"];
   const scenes = Array.from({ length: sceneCount }, (_, index) => {
     const key = keys[Math.round(index * (keys.length - 1) / (sceneCount - 1))];
     const start = Math.round(index * secondsPerScene);
@@ -85,7 +88,11 @@ export async function POST(request: Request) {
       visual: `${visual} Subject: “${subject}”. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
       voice: selected.voice[Math.round(index * 7 / (sceneCount - 1))],
       mood: tone,
-      shot: ["Wide establishing shot","Medium shot","Close-up","Tracking transition","Hero reveal","Detail montage","Result shot","Closing frame"][Math.round(index * 7 / (sceneCount - 1))]
+      shot: ["Wide establishing shot","Medium shot","Close-up","Tracking transition","Hero reveal","Detail montage","Result shot","Closing frame"][Math.round(index * 7 / (sceneCount - 1))],
+      camera: cameraSet[Math.round(index * 7 / (sceneCount - 1))],
+      movement: movementSet[Math.round(index * 7 / (sceneCount - 1))],
+      audio: audioSet[Math.round(index * 7 / (sceneCount - 1))],
+      imagePrompt: `Create a ${tone.toLowerCase()} ${ratio.toLowerCase()} cinematic frame for: ${prompt.slice(0, 350)}. Scene beat: ${titles[Math.round(index * 7 / (sceneCount - 1))]}. Subject: ${subject}. Composition: ${cameraSet[Math.round(index * 7 / (sceneCount - 1))]}. Keep subject identity, wardrobe, props, lighting direction and color grade consistent with every other scene. No text, captions, logos or watermarks.`
     };
   });
 
