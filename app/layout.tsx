@@ -3,7 +3,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "FrameForge — AI Filmmaker Studio",
-  description: "Turn a creative brief into a complete video production plan."
+  description: "Plan cinematic videos with a structured storyboard workspace. Draft scenes, save projects and export production briefs.",
+  applicationName: "FrameForge",
+  robots: { index: true, follow: true }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
