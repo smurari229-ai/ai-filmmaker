@@ -12,6 +12,8 @@ A free-first Next.js workspace for turning a creative brief into a structured vi
 - Export a project as JSON, a production shotlist in Markdown and a timed subtitle draft in SRT format.
 - Scene-level camera/lens direction, movement, image-prompt drafts and sound direction.
 - No provider API key, paid service or external AI call is required for this milestone.
+- Read-only `GET /api/status` reports configured integrations without returning secret values.
+- `.env.example` documents optional server-side OpenAI/Gemini text-provider settings; keep values blank until a provider is selected.
 
 ## Important limitations
 
@@ -47,6 +49,8 @@ Example request:
 
 The response includes project settings, scene objects and an explicit planner disclaimer.
 
+`GET /api/status` reports whether an explicitly selected OpenAI or Gemini text provider has a server-side key configured. It never returns key values. Image, voice, video and rendering integrations remain unavailable until implemented.
+
 ## Quality checks
 
 ```bash
@@ -56,7 +60,7 @@ npm run build
 npm test
 ```
 
-GitHub Actions runs lint, type checking, the production build and API integration tests for pushes and pull requests to `main`. The API tests start the built production server and verify request validation, storyboard shape and duration/body-size limits.
+GitHub Actions runs lint, type checking, the production build and API integration tests for pushes and pull requests to `main`. The API tests start the built production server and verify request validation, storyboard shape, duration/body-size limits and integration-status secret handling.
 
 ## Planned milestones
 
