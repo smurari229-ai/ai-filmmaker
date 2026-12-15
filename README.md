@@ -1,15 +1,23 @@
 # FrameForge — AI Filmmaker Studio
 
-A Next.js starter for a prompt-to-video production SaaS.
+A free-first Next.js workspace for turning a creative brief into a structured video production outline.
 
-## Current milestone
-- Responsive video brief workspace.
-- Local 8-scene storyboard preview with scene selection.
-- Storyboard plan export as a text file.
-- Hindi, Hinglish and English sample narration.
-- Honest preview labeling: no real AI generation or MP4 rendering is connected yet.
+## Current milestone: 0.2.0
+
+- Responsive creative brief form for format, duration, language, aspect ratio and visual tone.
+- Server-side local-template planner at `POST /api/plan`.
+- Structured scene breakdown with timings, shot directions and draft narration.
+- 30s–180s plans with 4, 6 or 8 scenes.
+- Save, reopen and delete up to 30 projects in browser local storage.
+- Export a project as JSON.
+- No provider API key, paid service or external AI call is required for this milestone.
+
+## Important limitations
+
+The current planner uses deterministic templates and is **not an AI model**. It does not generate images, video, audio, subtitles as files, or a final MP4. The narration is draft text only. Saved projects live in the current browser on the current device; they are not cloud-synced.
 
 ## Run locally
+
 Requires Node.js 20+.
 
 ```bash
@@ -19,18 +27,49 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Deploy
-Import this repository into Vercel as a Next.js project. No environment variables are needed for the current preview milestone.
+## API
 
-## Planned next steps
-1. Server-side LLM storyboard API with structured output validation.
-2. Supabase Auth, Postgres and Storage.
-3. Provider adapters for image/video generation and text-to-speech.
-4. Render worker using FFmpeg, subtitles and audio mixing.
-5. Usage ledger, transparent cost estimates and billing.
+`POST /api/plan`
+
+Example request:
+
+```json
+{
+  "prompt": "A cinematic product film for a family bakery launching chocolate cakes",
+  "format": "Product Advertisement",
+  "duration": "60 seconds",
+  "language": "Hindi",
+  "ratio": "9:16 Vertical",
+  "tone": "Cinematic"
+}
+```
+
+The response includes project settings, scene objects and an explicit planner disclaimer.
+
+## Quality checks
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+GitHub Actions runs these checks for pushes and pull requests to `main`.
+
+## Planned milestones
+
+1. Optional real LLM script planning with server-side secrets and strict structured-output validation.
+2. User accounts and cloud project persistence.
+3. Image generation with consistent character references.
+4. Video generation provider adapters with clear per-job cost estimates.
+5. Text-to-speech, licensed music and subtitles.
+6. Render worker using FFmpeg, job status, retries and downloadable MP4.
+7. Usage ledger, quotas and billing.
 
 ## Security and integrity
-- Keep provider API keys server-side; never use NEXT_PUBLIC_ for secrets.
-- Never claim a video is complete until a real MP4 exists.
+
+- Provider API keys must stay server-side; never expose secrets through `NEXT_PUBLIC_*`.
+- Validate and cap all user input on the server.
+- Never claim a video is complete until a playable MP4 exists.
 - Use licensed/original media and obtain voice/likeness consent.
 - Require user review before publishing externally.
