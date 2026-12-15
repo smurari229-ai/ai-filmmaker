@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 
 type PlanInput = {
-  prompt?: string;
-  format?: string;
-  duration?: string;
-  language?: string;
-  ratio?: string;
-  tone?: string;
+  prompt: string;
+  format: string;
+  duration: string;
+  language: "Hindi" | "Hinglish" | "English";
+  ratio: string;
+  tone: string;
 };
+
+const allowedFormats = ["YouTube Short", "YouTube Video", "Product Advertisement", "Brand Film", "Explainer Video", "Documentary"];
+const allowedRatios = ["9:16 Vertical", "16:9 Horizontal", "1:1 Square"];
+const allowedTones = ["Cinematic", "Emotional", "Energetic", "Minimal", "Documentary", "Luxury", "Playful"];
+const pick = (value: unknown, allowed: string[], fallback: string) => typeof value === "string" && allowed.includes(value) ? value : fallback;
 
 const copy = {
   Hindi: {
@@ -49,20 +54,32 @@ const titles = ["The Hook","The Context","The Challenge","The Shift","The Soluti
 const keys = ["hook","context","tension","shift","solution","detail","result","cta"] as const;
 
 export async function POST(request: Request) {
-  let body: PlanInput;
+  let raw: unknown;
   try {
-    body = await request.json();
+    const rawText = await request.text();
+    if (new TextEncoder().encode(rawText).byteLength > 12_000) {
+      return NextResponse.json({ error: "Creative brief request is too large. Keep it under 12 KB." }, { status: 413 });
+    }
+    raw = JSON.parse(rawText);
   } catch {
     return NextResponse.json({ error: "Please send a valid JSON creative brief." }, { status: 400 });
   }
-
-  const prompt = body.prompt?.trim().slice(0, 1000);
-  if (!prompt || prompt.length < 8) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return NextResponse.json({ error: "The request body must be a JSON object." }, { status: 400 });
+  }
+  const input = raw as Record<string, unknown>;
+  const promptInput = typeof input.prompt === "string" ? input.prompt.trim() : "";
+  if (promptInput.length < 8) {
     return NextResponse.json({ error: "Please describe your video in at least 8 characters." }, { status: 400 });
   }
-
-  const language = body.language === "Hinglish" || body.language === "English" ? body.language : "Hindi";
-  const durationSeconds = Math.min(180, Math.max(15, Number.parseInt(body.duration ?? "60", 10) || 60));
+  const prompt = promptInput.slice(0, 1000);
+  const language = pick(input.language, ["Hindi", "Hinglish", "English"], "Hindi") as PlanInput["language"];
+  const durationValue = typeof input.duration === "string" ? input.duration : "60 seconds";
+  const durationMatch = durationValue.match(/^\\s*(\\d{1,3})\\s*(?:seconds?)?\\s*$/i);
+  const durationSeconds = Math.min(180, Math.max(15, durationMatch ? Number(durationMatch[1]) : 60));
+  const tone = pick(input.tone, allowedTones, "Cinematic");
+  const format = pick(input.format, allowedFormats, "YouTube Short");
+  const ratio = pick(input.ratio, allowedRatios, "9:16 Vertical");
   const sceneCount = durationSeconds <= 30 ? 4 : durationSeconds <= 60 ? 6 : 8;
   const selected = copy[language];
   const words = prompt.replace(/[.,!?;:]/g, " ").split(/\s+/).filter(Boolean);
