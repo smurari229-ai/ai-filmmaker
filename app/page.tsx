@@ -154,9 +154,9 @@ export default function Home() {
     const entries = scenes.map((scene, index) => {
       const start = cursor;
       cursor += scene.durationSeconds;
-      return `${index + 1}\\n${stamp(start)} --> ${stamp(cursor)}\\n${scene.voice}\\n`;
+      return `${index + 1}\n${stamp(start)} --> ${stamp(cursor)}\n${scene.voice}\n`;
     });
-    const blob = new Blob([entries.join("\\n")], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([entries.join("\n")], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-subtitle-draft.srt"; anchor.click(); URL.revokeObjectURL(url);
   };
