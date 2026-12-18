@@ -116,7 +116,9 @@ export default function Home() {
       .then((status) => setIntegrationStatus(status))
       .catch(() => { if (!controller.signal.aborted) setStatusUnavailable(true); });
     return () => controller.abort();
-  }, []);\n\n  const activeScene = scenes[active];
+  }, []);
+
+  const activeScene = scenes[active];
   const projectName = useMemo(() => prompt.trim().split(/[.!?\n]/)[0]?.slice(0, 48) || "Untitled film", [prompt]);
 
   const generatePlan = async () => {
