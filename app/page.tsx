@@ -17,7 +17,17 @@ type Scene = {
   audio: string;
   imagePrompt: string;
 };
-type IntegrationStatus = {\n  planner: { available: boolean; usesExternalAI: boolean };\n  integrations: {\n    text: { selectedProvider: string | null; configured: boolean; ready: boolean };\n    images: { configured: boolean; ready: boolean };\n    voice: { configured: boolean; ready: boolean };\n    video: { configured: boolean; ready: boolean };\n    rendering: { configured: boolean; ready: boolean };\n  };\n};\ntype Project = {
+type IntegrationStatus = {
+  planner: { available: boolean; usesExternalAI: boolean };
+  integrations: {
+    text: { selectedProvider: string | null; configured: boolean; ready: boolean };
+    images: { configured: boolean; ready: boolean };
+    voice: { configured: boolean; ready: boolean };
+    video: { configured: boolean; ready: boolean };
+    rendering: { configured: boolean; ready: boolean };
+  };
+};
+type Project = {
   id: string;
   name: string;
   createdAt: string;
@@ -58,7 +68,9 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [currentProjectId, setCurrentProjectId] = useState("");\n  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);\n  const [statusUnavailable, setStatusUnavailable] = useState(false);
+  const [currentProjectId, setCurrentProjectId] = useState("");
+  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
 
   useEffect(() => {
     try {
@@ -94,7 +106,17 @@ export default function Home() {
     }
   }, []);
 
-  useEffect(() => {\n    const controller = new AbortController();\n    fetch("/api/status", { signal: controller.signal, cache: "no-store" })\n      .then(async (response) => {\n        if (!response.ok) throw new Error("Status request failed");\n        return await response.json() as IntegrationStatus;\n      })\n      .then((status) => setIntegrationStatus(status))\n      .catch(() => { if (!controller.signal.aborted) setStatusUnavailable(true); });\n    return () => controller.abort();\n  }, []);\n\n  const activeScene = scenes[active];
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/status", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Status request failed");
+        return await response.json() as IntegrationStatus;
+      })
+      .then((status) => setIntegrationStatus(status))
+      .catch(() => { if (!controller.signal.aborted) setStatusUnavailable(true); });
+    return () => controller.abort();
+  }, []);\n\n  const activeScene = scenes[active];
   const projectName = useMemo(() => prompt.trim().split(/[.!?\n]/)[0]?.slice(0, 48) || "Untitled film", [prompt]);
 
   const generatePlan = async () => {
