@@ -130,6 +130,22 @@ test("rejects oversized request bodies", async () => {
 });
 
 
+test("rejects oversized streamed bodies even without a content-length header", async () => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({ prompt: "x".repeat(12_100) })));
+      controller.close();
+    }
+  });
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+    duplex: "half"
+  });
+  assert.equal(response.status, 413);
+});
+
 test("uses safe defaults for unsupported options and malformed duration labels", async () => {
   const response = await fetch(`${baseUrl}/api/plan`, {
     method: "POST", headers: { "content-type": "application/json" },
