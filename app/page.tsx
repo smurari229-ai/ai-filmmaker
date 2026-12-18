@@ -49,9 +49,34 @@ export default function Home() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setProjects(JSON.parse(raw) as Project[]);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) throw new Error("Saved project data is not a list.");
+      const validProjects = parsed.filter((item): item is Project => {
+        if (!item || typeof item !== "object") return false;
+        const project = item as Partial<Project>;
+        return typeof project.id === "string"
+          && typeof project.name === "string"
+          && typeof project.createdAt === "string"
+          && typeof project.prompt === "string"
+          && typeof project.format === "string"
+          && typeof project.duration === "string"
+          && typeof project.language === "string"
+          && typeof project.ratio === "string"
+          && typeof project.tone === "string"
+          && Array.isArray(project.scenes)
+          && project.scenes.every((scene) => scene && typeof scene.id === "string"
+            && typeof scene.title === "string"
+            && typeof scene.time === "string"
+            && typeof scene.durationSeconds === "number"
+            && typeof scene.voice === "string");
+      }).slice(0, 30);
+      setProjects(validProjects);
+      if (validProjects.length !== parsed.length) {
+        setMessage("Some invalid saved entries were skipped. Your valid projects are still available.");
+      }
     } catch {
-      setError("Saved projects could not be read from this browser.");
+      setError("Saved projects could not be read safely. Create a new project or export plans regularly.");
     }
   }, []);
 
