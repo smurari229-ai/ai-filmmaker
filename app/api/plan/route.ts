@@ -56,11 +56,32 @@ const keys = ["hook","context","tension","shift","solution","detail","result","c
 export async function POST(request: Request) {
   let raw: unknown;
   try {
-    const rawText = await request.text();
-    if (new TextEncoder().encode(rawText).byteLength > 12_000) {
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 12_000) {
       return NextResponse.json({ error: "Creative brief request is too large. Keep it under 12 KB." }, { status: 413 });
     }
-    raw = JSON.parse(rawText);
+    const reader = request.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    if (reader) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > 12_000) {
+          await reader.cancel();
+          return NextResponse.json({ error: "Creative brief request is too large. Keep it under 12 KB." }, { status: 413 });
+        }
+        chunks.push(value);
+      }
+    }
+    const bodyBytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    raw = JSON.parse(new TextDecoder().decode(bodyBytes));
   } catch {
     return NextResponse.json({ error: "Please send a valid JSON creative brief." }, { status: 400 });
   }
