@@ -17,6 +17,16 @@ type Scene = {
   audio: string;
   imagePrompt: string;
 };
+type IntegrationStatus = {
+  planner: { available: boolean; usesExternalAI: boolean };
+  integrations: {
+    text: { selectedProvider: string | null; configured: boolean; ready: boolean };
+    images: { configured: boolean; ready: boolean };
+    voice: { configured: boolean; ready: boolean };
+    video: { configured: boolean; ready: boolean };
+    rendering: { configured: boolean; ready: boolean };
+  };
+};
 type Project = {
   id: string;
   name: string;
@@ -30,6 +40,20 @@ type Project = {
   scenes: Scene[];
 };
 const STORAGE_KEY = "frameforge.projects.v1";
+
+function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  // Give the browser time to start the download before releasing the object URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
@@ -45,14 +69,53 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [currentProjectId, setCurrentProjectId] = useState("");
+  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setProjects(JSON.parse(raw) as Project[]);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) throw new Error("Saved project data is not a list.");
+      const validProjects = parsed.filter((item): item is Project => {
+        if (!item || typeof item !== "object") return false;
+        const project = item as Partial<Project>;
+        return typeof project.id === "string"
+          && typeof project.name === "string"
+          && typeof project.createdAt === "string"
+          && typeof project.prompt === "string"
+          && typeof project.format === "string"
+          && typeof project.duration === "string"
+          && typeof project.language === "string"
+          && typeof project.ratio === "string"
+          && typeof project.tone === "string"
+          && Array.isArray(project.scenes)
+          && project.scenes.every((scene) => scene && typeof scene.id === "string"
+            && typeof scene.title === "string"
+            && typeof scene.time === "string"
+            && typeof scene.durationSeconds === "number"
+            && typeof scene.voice === "string");
+      }).slice(0, 30);
+      setProjects(validProjects);
+      if (validProjects.length !== parsed.length) {
+        setMessage("Some invalid saved entries were skipped. Your valid projects are still available.");
+      }
     } catch {
-      setError("Saved projects could not be read from this browser.");
+      setError("Saved projects could not be read safely. Create a new project or export plans regularly.");
     }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/status", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Status request failed");
+        return await response.json() as IntegrationStatus;
+      })
+      .then((status) => setIntegrationStatus(status))
+      .catch(() => { if (!controller.signal.aborted) setStatusUnavailable(true); });
+    return () => controller.abort();
   }, []);
 
   const activeScene = scenes[active];
@@ -137,9 +200,7 @@ export default function Home() {
   const exportShotlist = () => {
     if (!scenes.length) return;
     const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-shotlist.md"; anchor.click(); URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-shotlist.md", lines.join("\n"), "text/markdown;charset=utf-8");
   };
 
   const exportSubtitles = () => {
@@ -156,9 +217,7 @@ export default function Home() {
       cursor += scene.durationSeconds;
       return `${index + 1}\n${stamp(start)} --> ${stamp(cursor)}\n${scene.voice}\n`;
     });
-    const blob = new Blob([entries.join("\n")], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-subtitle-draft.srt"; anchor.click(); URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-subtitle-draft.srt", entries.join("\n"), "text/plain;charset=utf-8");
   };
 
   const exportPlan = () => {
@@ -171,13 +230,7 @@ export default function Home() {
       scenes,
       note: "Local production outline only. No AI-generated media or rendered MP4 is included."
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "frameforge-project.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-project.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
   };
 
   return <main className="shell">
@@ -233,7 +286,7 @@ export default function Home() {
           {projects.length === 0 ? <p className="emptyState">No saved projects yet. Build a plan and tap “Save project”. Projects stay in this browser on this device.</p> : <div className="projectList">{projects.map((project) => <div className="projectItem" key={project.id}><button className="projectOpen" onClick={() => openProject(project)}><b>{project.name}</b><small>{project.format} · {project.duration} · {new Date(project.createdAt).toLocaleDateString()}</small></button><button className="iconButton" aria-label={`Delete ${project.name}`} onClick={() => deleteProject(project.id)}><Trash2 size={16}/></button></div>)}</div>}
         </section>
 
-        <div className="pipeline"><small>PRODUCTION PIPELINE</small><div><span>✦ <b>Brief & storyboard</b><em>Local planner available</em></span><span>▧ <b>Scene images</b><em>Not connected</em></span><span>♫ <b>Voice & sound</b><em>Not connected</em></span><span>▣ <b>Final MP4 render</b><em>Not connected</em></span></div></div>
+        <div className="pipeline"><small>LIVE INTEGRATION STATUS</small><div><span>✦ <b>Brief & storyboard</b><em>{integrationStatus?.planner.available ? "Available · local templates" : statusUnavailable ? "Status unavailable" : "Checking…"}</em></span><span>▧ <b>Scene images</b><em>{integrationStatus?.integrations.images.ready ? "Connected" : "Not connected"}</em></span><span>♫ <b>Voice & sound</b><em>{integrationStatus?.integrations.voice.ready ? "Connected" : "Not connected"}</em></span><span>▣ <b>Final MP4 render</b><em>{integrationStatus?.integrations.rendering.ready ? "Connected" : "Not connected"}</em></span></div><p className="note">{integrationStatus?.integrations.text.ready ? `Text provider configured: ${integrationStatus.integrations.text.selectedProvider}.` : "Real AI text generation is not configured. This workspace currently uses local templates."} Image, voice, video and MP4 rendering remain unavailable until connected and tested.</p></div>
         <footer>FRAMEFORGE STUDIO <span>Built for stories worth watching.</span><span>MVP 0.3.0 · Honest preview</span></footer>
       </div>
     </section>
