@@ -31,6 +31,20 @@ type Project = {
 };
 const STORAGE_KEY = "frameforge.projects.v1";
 
+function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  // Give the browser time to start the download before releasing the object URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
 export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [format, setFormat] = useState("YouTube Short");
@@ -162,9 +176,7 @@ export default function Home() {
   const exportShotlist = () => {
     if (!scenes.length) return;
     const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-shotlist.md"; anchor.click(); URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-shotlist.md", lines.join("\n"), "text/markdown;charset=utf-8");
   };
 
   const exportSubtitles = () => {
@@ -181,9 +193,7 @@ export default function Home() {
       cursor += scene.durationSeconds;
       return `${index + 1}\n${stamp(start)} --> ${stamp(cursor)}\n${scene.voice}\n`;
     });
-    const blob = new Blob([entries.join("\n")], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-subtitle-draft.srt"; anchor.click(); URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-subtitle-draft.srt", entries.join("\n"), "text/plain;charset=utf-8");
   };
 
   const exportPlan = () => {
@@ -196,13 +206,7 @@ export default function Home() {
       scenes,
       note: "Local production outline only. No AI-generated media or rendered MP4 is included."
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "frameforge-project.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-project.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
   };
 
   return <main className="shell">
