@@ -128,3 +128,42 @@ test("rejects oversized request bodies", async () => {
   });
   assert.equal(response.status, 413);
 });
+
+
+test("uses safe defaults for unsupported options and malformed duration labels", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      prompt: "A short film about a small neighborhood bookstore",
+      language: "Klingon",
+      format: "Unsupported format",
+      ratio: "4:3",
+      tone: "Unsupported tone",
+      duration: "about one minute"
+    })
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.project.language, "Hindi");
+  assert.equal(data.project.format, "YouTube Short");
+  assert.equal(data.project.ratio, "9:16 Vertical");
+  assert.equal(data.project.tone, "Cinematic");
+  assert.equal(data.project.durationSeconds, 60);
+});
+
+test("keeps scene durations contiguous and equal to the requested runtime", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      prompt: "A 15-second launch teaser for a new handmade chocolate bar",
+      duration: "15 seconds",
+      language: "English"
+    })
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.project.durationSeconds, 15);
+  assert.equal(data.scenes.length, 4);
+  assert.equal(data.scenes.reduce((total, scene) => total + scene.durationSeconds, 0), 15);
+  assert.ok(data.scenes.every(scene => scene.durationSeconds > 0));
+});
