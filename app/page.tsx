@@ -17,7 +17,7 @@ type Scene = {
   audio: string;
   imagePrompt: string;
 };
-type Project = {
+type IntegrationStatus = {\n  planner: { available: boolean; usesExternalAI: boolean };\n  integrations: {\n    text: { selectedProvider: string | null; configured: boolean; ready: boolean };\n    images: { configured: boolean; ready: boolean };\n    voice: { configured: boolean; ready: boolean };\n    video: { configured: boolean; ready: boolean };\n    rendering: { configured: boolean; ready: boolean };\n  };\n};\ntype Project = {
   id: string;
   name: string;
   createdAt: string;
@@ -58,7 +58,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [currentProjectId, setCurrentProjectId] = useState("");
+  const [currentProjectId, setCurrentProjectId] = useState("");\n  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);\n  const [statusUnavailable, setStatusUnavailable] = useState(false);
 
   useEffect(() => {
     try {
@@ -94,7 +94,7 @@ export default function Home() {
     }
   }, []);
 
-  const activeScene = scenes[active];
+  useEffect(() => {\n    const controller = new AbortController();\n    fetch("/api/status", { signal: controller.signal, cache: "no-store" })\n      .then(async (response) => {\n        if (!response.ok) throw new Error("Status request failed");\n        return await response.json() as IntegrationStatus;\n      })\n      .then((status) => setIntegrationStatus(status))\n      .catch(() => { if (!controller.signal.aborted) setStatusUnavailable(true); });\n    return () => controller.abort();\n  }, []);\n\n  const activeScene = scenes[active];
   const projectName = useMemo(() => prompt.trim().split(/[.!?\n]/)[0]?.slice(0, 48) || "Untitled film", [prompt]);
 
   const generatePlan = async () => {
@@ -262,7 +262,7 @@ export default function Home() {
           {projects.length === 0 ? <p className="emptyState">No saved projects yet. Build a plan and tap “Save project”. Projects stay in this browser on this device.</p> : <div className="projectList">{projects.map((project) => <div className="projectItem" key={project.id}><button className="projectOpen" onClick={() => openProject(project)}><b>{project.name}</b><small>{project.format} · {project.duration} · {new Date(project.createdAt).toLocaleDateString()}</small></button><button className="iconButton" aria-label={`Delete ${project.name}`} onClick={() => deleteProject(project.id)}><Trash2 size={16}/></button></div>)}</div>}
         </section>
 
-        <div className="pipeline"><small>PRODUCTION PIPELINE</small><div><span>✦ <b>Brief & storyboard</b><em>Local planner available</em></span><span>▧ <b>Scene images</b><em>Not connected</em></span><span>♫ <b>Voice & sound</b><em>Not connected</em></span><span>▣ <b>Final MP4 render</b><em>Not connected</em></span></div></div>
+        <div className="pipeline"><small>LIVE INTEGRATION STATUS</small><div><span>✦ <b>Brief & storyboard</b><em>{integrationStatus?.planner.available ? "Available · local templates" : statusUnavailable ? "Status unavailable" : "Checking…"}</em></span><span>▧ <b>Scene images</b><em>{integrationStatus?.integrations.images.ready ? "Connected" : "Not connected"}</em></span><span>♫ <b>Voice & sound</b><em>{integrationStatus?.integrations.voice.ready ? "Connected" : "Not connected"}</em></span><span>▣ <b>Final MP4 render</b><em>{integrationStatus?.integrations.rendering.ready ? "Connected" : "Not connected"}</em></span></div><p className="note">{integrationStatus?.integrations.text.ready ? `Text provider configured: ${integrationStatus.integrations.text.selectedProvider}.` : "Real AI text generation is not configured. This workspace currently uses local templates."} Image, voice, video and MP4 rendering remain unavailable until connected and tested.</p></div>
         <footer>FRAMEFORGE STUDIO <span>Built for stories worth watching.</span><span>MVP 0.3.0 · Honest preview</span></footer>
       </div>
     </section>
