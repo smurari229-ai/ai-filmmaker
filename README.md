@@ -7,7 +7,7 @@ A free-first Next.js workspace for turning a creative brief into a structured vi
 - Responsive creative brief form for format, duration, language, aspect ratio and visual tone.
 - Server-side local-template planner at `POST /api/plan`.
 - Structured scene breakdown with timings, shot directions and draft narration.
-- 30s–180s plans with 4, 6 or 8 scenes.
+- UI presets for 30s–180s plans; the API safely accepts 15s–180s and creates 4, 6 or 8 scenes.
 - Save, reopen and delete up to 30 projects in browser local storage.
 - Export a project as JSON, a production shotlist in Markdown and a timed subtitle draft in SRT format.
 - Scene-level camera/lens direction, movement, image-prompt drafts and sound direction.
