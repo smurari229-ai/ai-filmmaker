@@ -126,7 +126,7 @@ test("clamps unsupported durations to the safe maximum", async () => {
   assert.equal(response.status, 200);
   const data = await response.json();
   assert.equal(data.project.durationSeconds, 180);
-  assert.equal(data.scenes.length, 8);
+  assert.equal(data.scenes.length, 12);
 });
 
 test("rejects oversized request bodies", async () => {
