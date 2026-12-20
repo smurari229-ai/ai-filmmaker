@@ -43,7 +43,9 @@ Example request:
   "duration": "60 seconds",
   "language": "Hindi",
   "ratio": "9:16 Vertical",
-  "tone": "Cinematic",\n  "audience": "Customers",\n  "voiceStyle": "Match Character"
+  "tone": "Cinematic",
+  "audience": "Customers",
+  "voiceStyle": "Match Character"
 }
 ```
 
