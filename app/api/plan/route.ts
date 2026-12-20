@@ -7,11 +7,15 @@ type PlanInput = {
   language: "Hindi" | "Hinglish" | "English";
   ratio: string;
   tone: string;
+  audience: string;
+  voiceStyle: string;
 };
 
 const allowedFormats = ["YouTube Short", "YouTube Video", "Product Advertisement", "Brand Film", "Explainer Video", "Documentary"];
 const allowedRatios = ["9:16 Vertical", "16:9 Horizontal", "1:1 Square"];
 const allowedTones = ["Cinematic", "Emotional", "Energetic", "Minimal", "Documentary", "Luxury", "Playful"];
+const allowedAudiences = ["Students", "Customers", "General Public"];
+const allowedVoiceStyles = ["Match Character", "Female", "Male", "Neutral"];
 const pick = (value: unknown, allowed: string[], fallback: string) => typeof value === "string" && allowed.includes(value) ? value : fallback;
 
 const copy = {
@@ -99,9 +103,11 @@ export async function POST(request: Request) {
   const durationMatch = durationValue.match(/^\s*(\d{1,3})\s*(?:seconds?)?\s*$/i);
   const durationSeconds = Math.min(180, Math.max(15, durationMatch ? Number(durationMatch[1]) : 60));
   const tone = pick(input.tone, allowedTones, "Cinematic");
+  const audience = pick(input.audience, allowedAudiences, "General Public");
+  const voiceStyle = pick(input.voiceStyle, allowedVoiceStyles, "Match Character");
   const format = pick(input.format, allowedFormats, "YouTube Short");
   const ratio = pick(input.ratio, allowedRatios, "9:16 Vertical");
-  const sceneCount = durationSeconds <= 30 ? 4 : durationSeconds <= 60 ? 6 : 8;
+  const sceneCount = durationSeconds <= 30 ? 4 : durationSeconds <= 60 ? 8 : durationSeconds <= 90 ? 9 : 12;
   const selected = copy[language];
   const words = prompt.replace(/[.,!?;:]/g, " ").split(/\s+/).filter(Boolean);
   const subject = words.slice(0, 12).join(" ");
@@ -122,6 +128,8 @@ export async function POST(request: Request) {
       durationSeconds: end - start,
       visual: `${visual} Subject: “${subject}”. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
       voice: selected.voice[Math.round(index * 7 / (sceneCount - 1))],
+      voiceDirection: voiceStyle === "Match Character" ? "Match the speaking character\u2019s established voice identity and keep it consistent across scenes." : `Use a ${voiceStyle.toLowerCase()} voice consistently across scenes.`,
+      audienceDirection: `Shape pacing, vocabulary and examples for ${audience.toLowerCase()}.`,
       mood: tone,
       shot: ["Wide establishing shot","Medium shot","Close-up","Tracking transition","Hero reveal","Detail montage","Result shot","Closing frame"][Math.round(index * 7 / (sceneCount - 1))],
       camera: cameraSet[Math.round(index * 7 / (sceneCount - 1))],
