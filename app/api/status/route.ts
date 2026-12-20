@@ -26,7 +26,7 @@ export async function GET() {
       },
       images: { configured: false, ready: false },
       voice: { configured: false, ready: false },
-      video: { configured: false, ready: false },
+      video: { configured: Boolean(process.env.RUNWAYML_API_SECRET?.trim()), ready: Boolean(process.env.RUNWAYML_API_SECRET?.trim()) },
       rendering: { configured: false, ready: false }
     },
     security: {
