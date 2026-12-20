@@ -126,7 +126,7 @@ export async function POST(request: Request) {
       title: titles[Math.round(index * (titles.length - 1) / (sceneCount - 1))],
       time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}–${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`,
       durationSeconds: end - start,
-      visual: `${visual} Subject: “${subject}”. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
+      visual: `${visual} Subject: “${subject}”. Audience: ${audience}. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
       voice: selected.voice[Math.round(index * 7 / (sceneCount - 1))],
       voiceDirection: voiceStyle === "Match Character" ? "Match the speaking character\u2019s established voice identity and keep it consistent across scenes." : `Use a ${voiceStyle.toLowerCase()} voice consistently across scenes.`,
       audienceDirection: `Shape pacing, vocabulary and examples for ${audience.toLowerCase()}.`,
@@ -135,12 +135,12 @@ export async function POST(request: Request) {
       camera: cameraSet[Math.round(index * 7 / (sceneCount - 1))],
       movement: movementSet[Math.round(index * 7 / (sceneCount - 1))],
       audio: audioSet[Math.round(index * 7 / (sceneCount - 1))],
-      imagePrompt: `Create a ${tone.toLowerCase()} ${ratio.toLowerCase()} cinematic frame for: ${prompt.slice(0, 350)}. Scene beat: ${titles[Math.round(index * 7 / (sceneCount - 1))]}. Subject: ${subject}. Composition: ${cameraSet[Math.round(index * 7 / (sceneCount - 1))]}. Keep subject identity, wardrobe, props, lighting direction and color grade consistent with every other scene. No text, captions, logos or watermarks.`
+      imagePrompt: `Create a ${tone.toLowerCase()} ${ratio.toLowerCase()} cinematic frame for ${audience.toLowerCase()}: ${prompt.slice(0, 350)}. Scene beat: ${titles[Math.round(index * 7 / (sceneCount - 1))]}. Subject: ${subject}. Composition: ${cameraSet[Math.round(index * 7 / (sceneCount - 1))]}. Keep subject identity, wardrobe, props, lighting direction and color grade consistent with every other scene. No text, captions, logos or watermarks.`
     };
   });
 
   return NextResponse.json({
-    project: { prompt, format, durationSeconds, language, ratio, tone },
+    project: { prompt, format, durationSeconds, language, ratio, tone, audience, voiceStyle },
     scenes,
     planner: { mode: "local-template", label: "Local production planner", usesExternalAI: false },
     disclaimer: "This is a structured production outline generated with local templates. It is not AI-generated media, and no images, audio, or video files have been rendered."
