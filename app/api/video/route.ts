@@ -64,7 +64,9 @@ export async function POST(request: Request) {
         model: MODEL,
         promptText: prompt,
         ratio,
-        duration: 5
+        duration: 5,
+        outputFormat: "mp4",
+        audio: true
       }),
       signal: controller.signal,
       cache: "no-store"
