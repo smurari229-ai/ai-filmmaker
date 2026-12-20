@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Aperture, Clapperboard, Download, Film, Image as ImageIcon, Mic2, Play, Save, Sparkles, Trash2, WandSparkles } from "lucide-react";
+import FreeVideoRenderer from "./components/FreeVideoRenderer";
 
 type Scene = {
   id: string;
@@ -288,6 +289,8 @@ export default function Home() {
             {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><button className="secondary" onClick={() => { if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(activeScene.voice); utterance.lang = language === "English" ? "en-IN" : "hi-IN"; window.speechSynthesis.speak(utterance); } else { setError("This browser does not support built-in voice playback."); } }}>Play free browser voice preview</button><small>MOOD: {activeScene.mood} · Browser preview only; no audio file is generated</small><small>{activeScene.voiceDirection || "Voice direction: match the character."} {activeScene.audienceDirection || ""}</small></div><div className="productionNotes"><b>CAMERA & MOVEMENT</b><p>{activeScene.camera} · {activeScene.movement}</p><b>IMAGE PROMPT DRAFT</b><p>{activeScene.imagePrompt}</p><b>SOUND DIRECTION</b><p>{activeScene.audio}</p></div></div></div>}
           </div>
         </section>}
+
+        {scenes.length > 0 && <FreeVideoRenderer scenes={scenes} ratio={ratio} />}
 
         <section className="projectsSection">
           <div className="storyHead"><div><small>✦ YOUR WORK</small><h2>Saved projects <span>{projects.length} / 30</span></h2></div></div>
