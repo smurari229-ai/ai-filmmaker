@@ -164,6 +164,7 @@ export default function FreeVideoRenderer({ scenes, ratio }: Props) {
     let sceneStart = 0;
     let sceneIndex = 0;
     let lastSceneIndex = -1;
+    let lastProgress = -1;
 
     await new Promise<void>((resolve) => {
       const frame = (now: number) => {
@@ -176,7 +177,11 @@ export default function FreeVideoRenderer({ scenes, ratio }: Props) {
         const sceneProgress = Math.min(1, Math.max(0, (elapsed - sceneStart) / sceneDuration));
         const overall = elapsed / (totalSeconds * 1000);
         drawFrame(sceneIndex, elapsed, sceneProgress, overall);
-        setProgress(Math.min(99, Math.floor(overall * 100)));
+        const nextProgress = Math.min(99, Math.floor(overall * 100));
+        if (nextProgress !== lastProgress) {
+          lastProgress = nextProgress;
+          setProgress(nextProgress);
+        }
         if (elapsed >= totalSeconds * 1000) {
           if (lastSceneIndex !== sceneIndex) drawFrame(sceneIndex, elapsed, 1, 1);
           window.setTimeout(() => {
