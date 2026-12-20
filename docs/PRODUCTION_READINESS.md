@@ -20,8 +20,8 @@ This repository is not yet an end-to-end AI video generator. It currently does n
 - LLM-generated scripts or storyboards.
 - Generated image assets or persistent character-reference management.
 - Text-to-speech audio files.
-- Video clips from a video-generation provider.
-- A rendering worker or downloadable MP4.
+- Full-length multi-scene video assembly, a rendering worker or downloadable MP4.
+- Video generation requires a Runway Dev account, a server-side `RUNWAYML_API_SECRET`, and provider credits. The adapter starts and checks one 5-second text-to-video clip for the selected scene; it does not yet stitch clips into the requested 1–3 minute film.
 - User authentication, cloud project storage or cross-device sync.
 - Billing, credit ledger, refunds or paid-plan enforcement.
 - Moderation, abuse controls or a production support workflow.
@@ -69,4 +69,4 @@ Do not advertise any of these as available until they are implemented and tested
 
 ## Current release decision
 
-**Not ready for paid production launch.** The planner MVP can be demonstrated as a production-outline tool, provided its template-based nature and lack of rendered media are disclosed. Real AI/media generation, accounts, storage, rendering and payments remain release blockers.
+**Not ready for paid production launch.** The storyboard planner can be demonstrated as a production-outline tool. Optional single-scene video generation is wired to Runway but requires provider credentials and paid credits. Full multi-scene rendering, accounts, storage and payments remain release blockers.
