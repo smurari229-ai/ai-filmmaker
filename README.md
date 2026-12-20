@@ -11,13 +11,15 @@ A free-first Next.js workspace for turning a creative brief into a structured vi
 - Save, reopen and delete up to 30 projects in browser local storage.
 - Export a project as JSON, a production shotlist in Markdown and a timed subtitle draft in SRT format.
 - Scene-level camera/lens direction, movement, image-prompt drafts, sound direction, audience guidance and narrator voice direction (character-match, female, male or neutral).
-- No provider API key, paid service or external AI call is required for this milestone.
+- Optional Runway Dev text-to-video adapter can generate and preview a 5-second clip for the selected scene; this requires a Runway API key and provider credits.
+- Read-only `GET /api/status` reports configured integrations without returning secret values.
+- `.env.example` documents optional server-side text and video provider settings; keep values blank until configured.
 - Read-only `GET /api/status` reports configured integrations without returning secret values.
 - `.env.example` documents optional server-side OpenAI/Gemini text-provider settings; keep values blank until a provider is selected.
 
 ## Important limitations
 
-The current planner uses deterministic templates and is **not an AI model**. It does not generate images, video, audio, subtitles as files, or a final MP4. The narration is draft text only. Saved projects live in the current browser on the current device; they are not cloud-synced.
+The current storyboard planner uses deterministic templates and is **not an AI model**. The optional video adapter generates one 5-second selected-scene clip only when Runway credentials and credits are available. It does not yet generate all scenes, synthesize narration, or assemble the requested 1–3 minute film into a final MP4. The narration is draft text only. Saved projects live in the current browser on the current device; they are not cloud-synced.
 
 ## Run locally
 
@@ -51,7 +53,7 @@ Example request:
 
 The response includes project settings, scene objects and an explicit planner disclaimer.
 
-`GET /api/status` reports whether an explicitly selected OpenAI or Gemini text provider has a server-side key configured. It never returns key values. Image, voice, video and rendering integrations remain unavailable until implemented.
+`GET /api/status` reports integration readiness without returning key values. `POST /api/video` starts a 5-second Runway text-to-video task; `GET /api/video?id=...` checks its status. Configure `RUNWAYML_API_SECRET` server-side in Vercel to enable it. Runway usage is billed by the provider; do not enable it until you are comfortable with the cost. The adapter does not yet assemble multiple clips into a full MP4.
 
 ## Quality checks
 
