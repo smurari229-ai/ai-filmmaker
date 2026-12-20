@@ -204,9 +204,16 @@ test("keeps scene timelines contiguous across every supported runtime", async ()
     assert.equal(data.project.durationSeconds, seconds);
     assert.equal(data.scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0), seconds);
     assert.ok(data.scenes.every(scene => scene.durationSeconds > 0));
-    for (let index = 1; index < data.scenes.length; index += 1) {
-      const previousEnd = data.scenes[index - 1].durationSeconds;
-      assert.ok(previousEnd > 0, "each preceding scene must have a positive duration");
+    let timelineCursor = 0;
+    for (const scene of data.scenes) {
+      const [startLabel, endLabel] = scene.time.split("–");
+      const toSeconds = (label) => label.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+      const start = toSeconds(startLabel);
+      const end = toSeconds(endLabel);
+      assert.equal(start, timelineCursor, "scenes must not contain gaps or overlaps");
+      assert.equal(end - start, scene.durationSeconds, "scene labels must match their duration");
+      timelineCursor = end;
     }
+    assert.equal(timelineCursor, seconds);
   }
 });
