@@ -244,3 +244,20 @@ test("accepts audience and explicit narrator voice direction", async () => {
   assert.ok(data.scenes.every(scene => /female voice/i.test(scene.voiceDirection)));
   assert.ok(data.scenes.every(scene => /students/i.test(scene.audienceDirection)));
 });
+
+
+test("video generation clearly reports missing provider credentials", async () => {
+  const response = await fetch(`${baseUrl}/api/video`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "A cinematic sunrise over a quiet mountain valley", ratio: "16:9 Horizontal" })
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /RUNWAYML_API_SECRET/i);
+});
+
+test("video task status rejects malformed task identifiers", async () => {
+  const response = await fetch(`${baseUrl}/api/video?id=bad`);
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /task ID/i);
+});
