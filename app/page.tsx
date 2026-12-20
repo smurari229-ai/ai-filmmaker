@@ -16,6 +16,8 @@ type Scene = {
   movement: string;
   audio: string;
   imagePrompt: string;
+  voiceDirection?: string;
+  audienceDirection?: string;
 };
 type IntegrationStatus = {
   planner: { available: boolean; usesExternalAI: boolean };
@@ -37,6 +39,8 @@ type Project = {
   language: string;
   ratio: string;
   tone: string;
+  audience?: string;
+  voiceStyle?: string;
   scenes: Scene[];
 };
 const STORAGE_KEY = "frameforge.projects.v1";
@@ -62,6 +66,8 @@ export default function Home() {
   const [language, setLanguage] = useState("Hindi");
   const [ratio, setRatio] = useState("9:16 Vertical");
   const [tone, setTone] = useState("Cinematic");
+  const [audience, setAudience] = useState("General Public");
+  const [voiceStyle, setVoiceStyle] = useState("Match Character");
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [active, setActive] = useState(0);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -133,7 +139,7 @@ export default function Home() {
       const response = await fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, format, duration, language, ratio, tone })
+        body: JSON.stringify({ prompt, format, duration, language, ratio, tone, audience, voiceStyle })
       });
       const data = await response.json() as { scenes?: Scene[]; error?: string };
       if (!response.ok || !data.scenes) throw new Error(data.error || "Could not create the production plan.");
@@ -157,7 +163,7 @@ export default function Home() {
       id: currentProjectId || (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())),
       name: projectName,
       createdAt: new Date().toISOString(),
-      prompt, format, duration, language, ratio, tone, scenes
+      prompt, format, duration, language, ratio, tone, audience, voiceStyle, scenes
     };
     const next = [project, ...projects.filter((item) => item.id !== project.id)].slice(0, 30);
     try {
@@ -178,6 +184,8 @@ export default function Home() {
     setLanguage(project.language);
     setRatio(project.ratio);
     setTone(project.tone);
+    setAudience(project.audience || "General Public");
+    setVoiceStyle(project.voiceStyle || "Match Character");
     setScenes(project.scenes);
     setCurrentProjectId(project.id);
     setActive(0);
@@ -199,7 +207,7 @@ export default function Home() {
 
   const exportShotlist = () => {
     if (!scenes.length) return;
-    const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
+    const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone} | **Audience:** ${audience} | **Voice:** ${voiceStyle}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
     downloadTextFile("frameforge-shotlist.md", lines.join("\n"), "text/markdown;charset=utf-8");
   };
 
@@ -226,7 +234,7 @@ export default function Home() {
       app: "FrameForge",
       version: "0.3.0",
       exportedAt: new Date().toISOString(),
-      project: { prompt, format, duration, language, ratio, tone },
+      project: { prompt, format, duration, language, ratio, tone, audience, voiceStyle },
       scenes,
       note: "Local production outline only. No AI-generated media or rendered MP4 is included."
     };
@@ -258,7 +266,7 @@ export default function Home() {
               <div><label htmlFor="duration">DURATION</label><select id="duration" value={duration} onChange={(e) => setDuration(e.target.value)}><option>30 seconds</option><option>60 seconds</option><option>90 seconds</option><option>120 seconds</option><option>180 seconds</option></select></div>
               <div><label htmlFor="language">LANGUAGE</label><select id="language" value={language} onChange={(e) => setLanguage(e.target.value)}><option>Hindi</option><option>Hinglish</option><option>English</option></select></div>
               <div><label htmlFor="ratio">ASPECT RATIO</label><select id="ratio" value={ratio} onChange={(e) => setRatio(e.target.value)}><option>9:16 Vertical</option><option>16:9 Horizontal</option><option>1:1 Square</option></select></div>
-              <div className="wide"><label htmlFor="tone">VISUAL TONE</label><select id="tone" value={tone} onChange={(e) => setTone(e.target.value)}><option>Cinematic</option><option>Emotional</option><option>Energetic</option><option>Minimal</option><option>Documentary</option><option>Luxury</option><option>Playful</option></select></div>
+              <div><label htmlFor="audience">TARGET AUDIENCE</label><select id="audience" value={audience} onChange={(e) => setAudience(e.target.value)}><option>General Public</option><option>Students</option><option>Customers</option></select></div><div><label htmlFor="voiceStyle">VOICE DIRECTION</label><select id="voiceStyle" value={voiceStyle} onChange={(e) => setVoiceStyle(e.target.value)}><option>Match Character</option><option>Female</option><option>Male</option><option>Neutral</option></select></div><div className="wide"><label htmlFor="tone">VISUAL TONE</label><select id="tone" value={tone} onChange={(e) => setTone(e.target.value)}><option>Cinematic</option><option>Emotional</option><option>Energetic</option><option>Minimal</option><option>Documentary</option><option>Luxury</option><option>Playful</option></select></div>
             </div>
             <button className="primary" onClick={generatePlan} disabled={busy}><WandSparkles size={17}/>{busy ? "Building your plan..." : "Build production plan"}<span>→</span></button>
             <p className="note">Uses a local structured template. No external AI API, paid service or media generation is connected.</p>
@@ -277,7 +285,7 @@ export default function Home() {
           <div className="storyHead"><div><small>✦ PRODUCTION BLUEPRINT</small><h2>Scene breakdown <span>{scenes.length} scenes</span></h2></div><button onClick={exportPlan}><Download size={15}/> Export plan</button></div>
           <div className="storyGrid">
             <div className="sceneList">{scenes.map((scene, index) => <button key={scene.id} className={active === index ? "selected" : ""} onClick={() => setActive(index)}><span className="sceneNo">{String(index + 1).padStart(2, "0")}</span><span><b>{scene.title}</b><small>{scene.time}</small></span><span>›</span></button>)}</div>
-            {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><small>MOOD: {activeScene.mood} · Draft narration, not audio</small></div><div className="productionNotes"><b>CAMERA & MOVEMENT</b><p>{activeScene.camera} · {activeScene.movement}</p><b>IMAGE PROMPT DRAFT</b><p>{activeScene.imagePrompt}</p><b>SOUND DIRECTION</b><p>{activeScene.audio}</p></div></div></div>}
+            {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><small>MOOD: {activeScene.mood} · Draft narration, not audio</small><small>{activeScene.voiceDirection || "Voice direction: match the character."} {activeScene.audienceDirection || ""}</small></div><div className="productionNotes"><b>CAMERA & MOVEMENT</b><p>{activeScene.camera} · {activeScene.movement}</p><b>IMAGE PROMPT DRAFT</b><p>{activeScene.imagePrompt}</p><b>SOUND DIRECTION</b><p>{activeScene.audio}</p></div></div></div>}
           </div>
         </section>}
 
