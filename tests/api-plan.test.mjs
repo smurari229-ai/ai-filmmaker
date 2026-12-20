@@ -253,7 +253,7 @@ test("video generation clearly reports missing provider credentials", async () =
     body: JSON.stringify({ prompt: "A cinematic sunrise over a quiet mountain valley", ratio: "16:9 Horizontal" })
   });
   assert.equal(response.status, 503);
-  assert.match((await response.json()).error, /RUNWAYML_API_SECRET/i);
+  assert.match((await response.json()).error, /disabled in ₹0 mode/i);
 });
 
 test("video task status rejects malformed task identifiers", async () => {
