@@ -25,9 +25,9 @@ function safeTask(task: Record<string, unknown>) {
 
 export async function POST(request: Request) {
   const apiKey = process.env.RUNWAYML_API_SECRET?.trim();
-  if (!apiKey) {
+  if (process.env.ENABLE_PAID_VIDEO_API !== "true" || !apiKey) {
     return Response.json({
-      error: "Video generation is not connected yet. Add RUNWAYML_API_SECRET in Vercel Environment Variables to enable paid video generation."
+      error: "Paid video generation is disabled in ₹0 mode. No provider request was sent."
     }, { status: 503 });
   }
 
@@ -100,8 +100,8 @@ export async function GET(request: Request) {
     return Response.json({ error: "A valid video task ID is required." }, { status: 400 });
   }
   const apiKey = process.env.RUNWAYML_API_SECRET?.trim();
-  if (!apiKey) {
-    return Response.json({ error: "Video generation is not configured." }, { status: 503 });
+  if (process.env.ENABLE_PAID_VIDEO_API !== "true" || !apiKey) {
+    return Response.json({ error: "Paid video generation is disabled in ₹0 mode." }, { status: 503 });
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
