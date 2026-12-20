@@ -20,7 +20,7 @@ before(async () => {
   const port = await freePort();
   baseUrl = `http://127.0.0.1:${port}`;
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
-    env: { ...process.env, NODE_ENV: "production" },
+    env: { ...process.env, NODE_ENV: "production", AI_PROVIDER: "openai", OPENAI_API_KEY: "frameforge-test-secret-do-not-expose" },
     stdio: ["ignore", "pipe", "pipe"]
   });
   server.stdout.on("data", chunk => { output += chunk.toString(); });
@@ -49,6 +49,9 @@ test("reports integration readiness without exposing secrets", async () => {
   const data = await response.json();
   assert.equal(data.planner.available, true);
   assert.equal(data.planner.usesExternalAI, false);
+  assert.equal(data.integrations.text.selectedProvider, "openai");
+  assert.equal(data.integrations.text.configured, true);
+  assert.equal(data.integrations.text.ready, true);
   assert.equal(data.security.secretsExposed, false);
   assert.equal(data.integrations.images.ready, false);
   assert.equal(data.integrations.voice.ready, false);
@@ -56,6 +59,7 @@ test("reports integration readiness without exposing secrets", async () => {
   assert.equal(data.integrations.rendering.ready, false);
   assert.equal(JSON.stringify(data).includes("OPENAI_API_KEY"), false);
   assert.equal(JSON.stringify(data).includes("GEMINI_API_KEY"), false);
+  assert.equal(JSON.stringify(data).includes("frameforge-test-secret-do-not-expose"), false);
 });
 
 test("rejects malformed JSON", async () => {
@@ -182,4 +186,27 @@ test("keeps scene durations contiguous and equal to the requested runtime", asyn
   assert.equal(data.scenes.length, 4);
   assert.equal(data.scenes.reduce((total, scene) => total + scene.durationSeconds, 0), 15);
   assert.ok(data.scenes.every(scene => scene.durationSeconds > 0));
+});
+
+
+test("keeps scene timelines contiguous across every supported runtime", async () => {
+  for (const seconds of [15, 30, 60, 90, 120, 180]) {
+    const response = await fetch(`${baseUrl}/api/plan`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: `A ${seconds}-second story about a community art studio`,
+        duration: `${seconds} seconds`,
+        language: "English"
+      })
+    });
+    assert.equal(response.status, 200, `runtime ${seconds}s should be accepted`);
+    const data = await response.json();
+    assert.equal(data.project.durationSeconds, seconds);
+    assert.equal(data.scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0), seconds);
+    assert.ok(data.scenes.every(scene => scene.durationSeconds > 0));
+    for (let index = 1; index < data.scenes.length; index += 1) {
+      const previousEnd = data.scenes[index - 1].durationSeconds;
+      assert.ok(previousEnd > 0, "each preceding scene must have a positive duration");
+    }
+  }
 });
