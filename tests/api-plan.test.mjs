@@ -101,9 +101,11 @@ test("creates a bounded storyboard with the requested language and format", asyn
   assert.equal(response.status, 200);
   const data = await response.json();
   assert.equal(data.project.language, "Hinglish");
+  assert.equal(data.project.audience, "General Public");
+  assert.equal(data.project.voiceStyle, "Match Character");
   assert.equal(data.project.format, "Product Advertisement");
   assert.equal(data.project.durationSeconds, 60);
-  assert.equal(data.scenes.length, 6);
+  assert.equal(data.scenes.length, 8);
   assert.equal(data.planner.usesExternalAI, false);
   assert.match(data.disclaimer, /not AI-generated media/i);
   for (const scene of data.scenes) {
@@ -111,6 +113,8 @@ test("creates a bounded storyboard with the requested language and format", asyn
     assert.ok(scene.durationSeconds > 0);
     assert.ok(scene.voice.length > 0);
     assert.ok(scene.imagePrompt.length > 0);
+    assert.match(scene.voiceDirection, /character/i);
+    assert.match(scene.audienceDirection, /general public/i);
   }
 });
 
@@ -202,6 +206,8 @@ test("keeps scene timelines contiguous across every supported runtime", async ()
     assert.equal(response.status, 200, `runtime ${seconds}s should be accepted`);
     const data = await response.json();
     assert.equal(data.project.durationSeconds, seconds);
+    const expectedScenes = seconds <= 30 ? 4 : seconds <= 60 ? 8 : seconds <= 90 ? 9 : 12;
+    assert.equal(data.scenes.length, expectedScenes);
     assert.equal(data.scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0), seconds);
     assert.ok(data.scenes.every(scene => scene.durationSeconds > 0));
     let timelineCursor = 0;
@@ -216,4 +222,25 @@ test("keeps scene timelines contiguous across every supported runtime", async ()
     }
     assert.equal(timelineCursor, seconds);
   }
+});
+
+
+test("accepts audience and explicit narrator voice direction", async () => {
+  const response = await fetch(`${baseUrl}/api/plan`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      prompt: "A student-focused learning app launch film",
+      duration: "90 seconds",
+      audience: "Students",
+      voiceStyle: "Female",
+      language: "Hinglish"
+    })
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.project.audience, "Students");
+  assert.equal(data.project.voiceStyle, "Female");
+  assert.equal(data.scenes.length, 9);
+  assert.ok(data.scenes.every(scene => /female voice/i.test(scene.voiceDirection)));
+  assert.ok(data.scenes.every(scene => /students/i.test(scene.audienceDirection)));
 });
