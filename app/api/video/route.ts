@@ -94,7 +94,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Video generation is not configured." }, { status: 503 });
   }
   const taskId = new URL(request.url).searchParams.get("id") || "";
-  if (!/^[a-zA-Z0-9_-]{8,100}$/.test(taskId)) {
+  if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(taskId)) {
     return Response.json({ error: "A valid video task ID is required." }, { status: 400 });
   }
   const controller = new AbortController();
