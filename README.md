@@ -2,7 +2,7 @@
 
 A free-first Next.js workspace for turning a creative brief into a structured video production outline.
 
-## Current milestone: 0.3.1
+## Current milestone: 0.3.2
 
 - Responsive creative brief form for format, duration, language, aspect ratio, visual tone and target audience.
 - Server-side local-template planner at `POST /api/plan`.
@@ -12,14 +12,13 @@ A free-first Next.js workspace for turning a creative brief into a structured vi
 - Export a project as JSON, a production shotlist in Markdown and a timed subtitle draft in SRT format.
 - Scene-level camera/lens direction, movement, image-prompt drafts, sound direction, audience guidance and narrator voice direction (character-match, female, male or neutral).
 - Free-first mode keeps all paid video API calls disabled by default. A browser-native speech preview can read the selected scene narration without an API key.
+- Export storyboard scenes as a silent, animated WebM motion-graphics video locally in a supported browser; rendering follows the plan's scene durations and requires the tab to stay open.
 - Read-only `GET /api/status` reports configured integrations without returning secret values.
-- `.env.example` documents optional server-side text and video provider settings; keep values blank until configured.
-- Read-only `GET /api/status` reports configured integrations without returning secret values.
-- `.env.example` documents optional server-side OpenAI/Gemini text-provider settings; keep values blank until a provider is selected.
+- `.env.example` documents optional server-side OpenAI/Gemini text and paid video provider settings; keep values blank until a provider is selected.
 
 ## Important limitations
 
-The current storyboard planner uses deterministic templates and is **not an AI model**. Browser speech preview uses the device voice engine and does not create a downloadable audio file. The project does not yet generate AI footage or assemble a multi-scene MP4. Paid Runway video calls require both `ENABLE_PAID_VIDEO_API=true` and a valid API key; keep the flag false for ₹0 mode. The narration is draft text only. Saved projects live in the current browser on the current device; they are not cloud-synced.
+The current storyboard planner uses deterministic templates and is **not an AI model**. The free browser renderer exports a silent WebM motion-graphics video with animated backgrounds and scene text; it is not AI-generated footage and contains no recorded narration. Browser speech preview uses the device voice engine and does not create a downloadable audio file. MP4 conversion and AI-generated footage are not implemented. Paid Runway video calls require both `ENABLE_PAID_VIDEO_API=true` and a valid API key; keep the flag false for ₹0 mode. The narration is draft text only. Saved projects live in the current browser on the current device; they are not cloud-synced.
 
 ## Run locally
 
