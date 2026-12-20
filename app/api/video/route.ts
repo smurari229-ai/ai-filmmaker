@@ -95,13 +95,13 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const apiKey = process.env.RUNWAYML_API_SECRET?.trim();
-  if (!apiKey) {
-    return Response.json({ error: "Video generation is not configured." }, { status: 503 });
-  }
   const taskId = new URL(request.url).searchParams.get("id") || "";
   if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(taskId)) {
     return Response.json({ error: "A valid video task ID is required." }, { status: 400 });
+  }
+  const apiKey = process.env.RUNWAYML_API_SECRET?.trim();
+  if (!apiKey) {
+    return Response.json({ error: "Video generation is not configured." }, { status: 503 });
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
