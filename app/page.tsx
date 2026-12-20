@@ -129,6 +129,45 @@ export default function Home() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!videoTaskId || videoUrl) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/video?id=${encodeURIComponent(videoTaskId)}`, { cache: "no-store" });
+        const data = await response.json() as { task?: { status?: string; output?: string[]; failure?: string | null }; error?: string };
+        if (cancelled) return;
+        if (!response.ok || !data.task) {
+          setVideoStatus(data.error || "Could not check video status. You can retry manually.");
+          return;
+        }
+        const status = data.task.status || "UNKNOWN";
+        if (status === "SUCCEEDED" && data.task.output?.[0]) {
+          setVideoUrl(data.task.output[0]);
+          setVideoStatus("Your 5-second video clip is ready.");
+          return;
+        }
+        if (status === "FAILED" || status === "CANCELED") {
+          setVideoStatus(data.task.failure || `Video generation ${status.toLowerCase()}.`);
+          return;
+        }
+        setVideoStatus(`Video rendering: ${status}. Checking again automatically…`);
+        timer = setTimeout(poll, 5000);
+      } catch {
+        if (!cancelled) {
+          setVideoStatus("Connection interrupted. Retrying video status…");
+          timer = setTimeout(poll, 10000);
+        }
+      }
+    };
+    timer = setTimeout(poll, 5000);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [videoTaskId, videoUrl]);
+
   const activeScene = scenes[active];
   const projectName = useMemo(() => prompt.trim().split(/[.!?\n]/)[0]?.slice(0, 48) || "Untitled film", [prompt]);
 
