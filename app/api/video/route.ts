@@ -31,9 +31,13 @@ export async function POST(request: Request) {
     }, { status: 503 });
   }
 
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > 12_000) return Response.json({ error: "Video request is too large." }, { status: 413 });
   let body: unknown;
   try {
-    body = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 12_000) return Response.json({ error: "Video request is too large." }, { status: 413 });
+    body = JSON.parse(rawBody);
   } catch {
     return Response.json({ error: "Please send valid JSON." }, { status: 400 });
   }
