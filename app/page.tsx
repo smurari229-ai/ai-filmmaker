@@ -77,11 +77,6 @@ export default function Home() {
   const [currentProjectId, setCurrentProjectId] = useState("");
   const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
-  const [videoTaskId, setVideoTaskId] = useState("");
-  const [videoStatus, setVideoStatus] = useState("");
-  const [videoUrl, setVideoUrl] = useState("");
-  const [videoBusy, setVideoBusy] = useState(false);
-  const [videoSceneId, setVideoSceneId] = useState("");
 
   useEffect(() => {
     try {
@@ -129,45 +124,6 @@ export default function Home() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    if (!videoTaskId || videoUrl) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
-      try {
-        const response = await fetch(`/api/video?id=${encodeURIComponent(videoTaskId)}`, { cache: "no-store" });
-        const data = await response.json() as { task?: { status?: string; output?: string[]; failure?: string | null }; error?: string };
-        if (cancelled) return;
-        if (!response.ok || !data.task) {
-          setVideoStatus(data.error || "Could not check video status. You can retry manually.");
-          return;
-        }
-        const status = data.task.status || "UNKNOWN";
-        if (status === "SUCCEEDED" && data.task.output?.[0]) {
-          setVideoUrl(data.task.output[0]);
-          setVideoStatus("Your 5-second video clip is ready.");
-          return;
-        }
-        if (status === "FAILED" || status === "CANCELED") {
-          setVideoStatus(data.task.failure || `Video generation ${status.toLowerCase()}.`);
-          return;
-        }
-        setVideoStatus(`Video rendering: ${status}. Checking again automatically…`);
-        timer = setTimeout(poll, 5000);
-      } catch {
-        if (!cancelled) {
-          setVideoStatus("Connection interrupted. Retrying video status…");
-          timer = setTimeout(poll, 10000);
-        }
-      }
-    };
-    timer = setTimeout(poll, 5000);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [videoTaskId, videoUrl]);
-
   const activeScene = scenes[active];
   const projectName = useMemo(() => prompt.trim().split(/[.!?\n]/)[0]?.slice(0, 48) || "Untitled film", [prompt]);
 
@@ -195,54 +151,6 @@ export default function Home() {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const generateSceneVideo = async () => {
-    if (!activeScene) return;
-    if (!integrationStatus?.integrations.video.ready) {
-      setError("Real video generation is not connected. Add RUNWAYML_API_SECRET to the Vercel project first; no provider key is currently configured.");
-      return;
-    }
-    setVideoBusy(true);
-    setVideoUrl("");
-    setVideoTaskId("");
-    setVideoSceneId(activeScene.id);
-    setVideoStatus("Starting 5-second clip generation…");
-    setError("");
-    try {
-      const response = await fetch("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: `${activeScene.imagePrompt} Motion: ${activeScene.movement}. Camera: ${activeScene.camera}. ${activeScene.visual}`, ratio }) });
-      const data = await response.json() as { task?: { id?: string; status?: string }; error?: string };
-      if (!response.ok || !data.task?.id) throw new Error(data.error || "Could not start video generation.");
-      setVideoTaskId(data.task.id);
-      setVideoStatus("Generation started. Check status in a moment; provider rendering can take several minutes.");
-    } catch (err) {
-      setVideoStatus("");
-      setError(err instanceof Error ? err.message : "Video generation failed to start.");
-    } finally {
-      setVideoBusy(false);
-    }
-  };
-
-  const checkVideoStatus = async () => {
-    if (!videoTaskId) return;
-    setVideoBusy(true);
-    try {
-      const response = await fetch(`/api/video?id=${encodeURIComponent(videoTaskId)}`, { cache: "no-store" });
-      const data = await response.json() as { task?: { status?: string; output?: string[]; failure?: string | null }; error?: string };
-      if (!response.ok || !data.task) throw new Error(data.error || "Could not check video status.");
-      const status = data.task.status || "UNKNOWN";
-      setVideoStatus(`Video status: ${status}`);
-      if (status === "SUCCEEDED" && data.task.output?.[0]) {
-        setVideoUrl(data.task.output[0]);
-        setVideoStatus("Your 5-second video clip is ready.");
-      } else if (status === "FAILED" || status === "CANCELED") {
-        setVideoStatus(data.task.failure || `Video generation ${status.toLowerCase()}.`);
-      }
-    } catch (err) {
-      setVideoStatus(err instanceof Error ? err.message : "Could not check video status.");
-    } finally {
-      setVideoBusy(false);
     }
   };
 
@@ -367,7 +275,7 @@ export default function Home() {
           </section>
           <section className="panel">
             <div className="panelHead"><h2><i>02</i> Production preview</h2><small className="green">● PLAN STATUS</small></div>
-            <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{videoUrl ? "VIDEO CLIP READY" : scenes.length ? "STORYBOARD READY" : "YOUR STORY STARTS HERE"}</b><small>{videoUrl ? "A real generated 5-second clip is available below" : scenes.length ? `${scenes.length} scenes · Storyboard only` : "Describe an idea to get started"}</small></div><small className="corner">{videoUrl ? "GENERATED CLIP" : "NO FULL VIDEO YET"}</small></div>
+            <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{scenes.length ? "STORYBOARD READY" : "YOUR STORY STARTS HERE"}</b><small>{scenes.length ? `${scenes.length} scenes · Storyboard only` : "Describe an idea to get started"}</small></div><small className="corner">{"NO FULL VIDEO YET"}</small></div>
             <div className="videoGeneration"><b>₹0 FREE MODE</b><p>Paid video APIs are switched off. This version creates your storyboard without paid API calls. Browser voice preview is available below; free multi-scene video rendering is the next build step. No API key or payment is needed.</p></div><div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
             <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button><button className="secondary" onClick={exportShotlist} disabled={!scenes.length}><Download size={15}/> Shotlist MD</button><button className="secondary" onClick={exportSubtitles} disabled={!scenes.length}><Download size={15}/> Subtitle SRT</button></div>
           </section>
