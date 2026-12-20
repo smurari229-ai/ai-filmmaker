@@ -6,7 +6,7 @@ Last reviewed: 2026-12-19
 
 - Responsive creative brief UI.
 - Server-side deterministic storyboard planner.
-- Hindi, Hinglish and English draft narration.
+- Hindi, Hinglish and English draft narration.\n- Target-audience direction (students, customers or general public).\n- Narrator voice direction (match character, female, male or neutral); this is direction text only, not synthesized audio.\n- 8–12 scenes for 1–2 minute plans, with shorter plans using fewer scenes.
 - Scene timing, shot direction, camera movement, image prompt drafts and sound direction.
 - Browser-local project save/open/delete (up to 30 projects per browser).
 - JSON, Markdown shotlist and SRT draft exports.
