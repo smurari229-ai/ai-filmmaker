@@ -81,6 +81,7 @@ export default function Home() {
   const [videoStatus, setVideoStatus] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
+  const [videoSceneId, setVideoSceneId] = useState("");
 
   useEffect(() => {
     try {
@@ -160,8 +161,14 @@ export default function Home() {
 
   const generateSceneVideo = async () => {
     if (!activeScene) return;
+    if (!integrationStatus?.integrations.video.ready) {
+      setError("Real video generation is not connected. Add RUNWAYML_API_SECRET to the Vercel project first; no provider key is currently configured.");
+      return;
+    }
     setVideoBusy(true);
     setVideoUrl("");
+    setVideoTaskId("");
+    setVideoSceneId(activeScene.id);
     setVideoStatus("Starting 5-second clip generation…");
     setError("");
     try {
@@ -298,7 +305,7 @@ export default function Home() {
       <div className="sideBottom"><div className="plan"><b><Sparkles size={14}/> Creator workspace</b><p>Plan, save and export your video production briefs.</p><small>Free local workspace</small></div><div className="user"><span>M</span><div><b>My Workspace</b><small>Browser storage</small></div></div></div>
     </aside>
     <section className="main">
-      <header className="topbar">Workspace <span>/</span> <b>Video Studio</b><label>● LOCAL PLANNER</label></header>
+      <header className="topbar">Workspace <span>/</span> <b>Video Studio</b><label>● STORYBOARD MVP · VIDEO KEY REQUIRED</label></header>
       <div className="content">
         <div className="heading"><div><small>✦ YOUR CREATIVE WORKSPACE</small><h1>Turn ideas into <em>cinema.</em></h1><p>Build a structured production plan, save it and export it.</p></div><span className="tag">FRAMEFORGE　·　MVP 0.3</span></div>
         <div className="grid">
@@ -315,14 +322,14 @@ export default function Home() {
               <div><label htmlFor="audience">TARGET AUDIENCE</label><select id="audience" value={audience} onChange={(e) => setAudience(e.target.value)}><option>General Public</option><option>Students</option><option>Customers</option></select></div><div><label htmlFor="voiceStyle">VOICE DIRECTION</label><select id="voiceStyle" value={voiceStyle} onChange={(e) => setVoiceStyle(e.target.value)}><option>Match Character</option><option>Female</option><option>Male</option><option>Neutral</option></select></div><div className="wide"><label htmlFor="tone">VISUAL TONE</label><select id="tone" value={tone} onChange={(e) => setTone(e.target.value)}><option>Cinematic</option><option>Emotional</option><option>Energetic</option><option>Minimal</option><option>Documentary</option><option>Luxury</option><option>Playful</option></select></div>
             </div>
             <button className="primary" onClick={generatePlan} disabled={busy}><WandSparkles size={17}/>{busy ? "Building your plan..." : "Build production plan"}<span>→</span></button>
-            <p className="note">Uses a local structured template. No external AI API, paid service or media generation is connected.</p>
+            <p className="note">This button creates a storyboard using local templates only. It does not create images, voice or a finished video.</p>
             {error && <p className="statusError" role="alert">{error}</p>}
             {message && <p className="statusMessage" role="status">{message}</p>}
           </section>
           <section className="panel">
             <div className="panelHead"><h2><i>02</i> Production preview</h2><small className="green">● PLAN STATUS</small></div>
-            <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{scenes.length ? "PRODUCTION PLAN READY" : "YOUR STORY STARTS HERE"}</b><small>{scenes.length ? `${scenes.length} scenes · Outline only` : "Describe an idea to get started"}</small></div><small className="corner">NO VIDEO RENDERED</small></div>
-            <div className="videoGeneration"><b>AI VIDEO GENERATION · SELECTED SCENE</b><p>Generate one 5-second video clip for the selected scene. Provider usage may cost money.</p><button className="primary" onClick={generateSceneVideo} disabled={!activeScene || videoBusy}>{videoBusy ? "Please wait…" : "Generate 5-sec video clip"}</button>{videoTaskId && <button className="secondary" onClick={checkVideoStatus} disabled={videoBusy}>Check generation status</button>}{videoStatus && <p role="status">{videoStatus}</p>}{videoUrl && <video controls playsInline src={videoUrl} className="generatedVideo">Your browser does not support video playback.</video>}</div><div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
+            <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{videoUrl ? "VIDEO CLIP READY" : scenes.length ? "STORYBOARD READY" : "YOUR STORY STARTS HERE"}</b><small>{videoUrl ? "A real generated 5-second clip is available below" : scenes.length ? `${scenes.length} scenes · Storyboard only` : "Describe an idea to get started"}</small></div><small className="corner">{videoUrl ? "GENERATED CLIP" : "NO FULL VIDEO YET"}</small></div>
+            <div className="videoGeneration"><b>REAL VIDEO GENERATION</b><p>{integrationStatus?.integrations.video.ready ? "Runway is configured. Generate one 5-second clip for the selected scene. Each request may consume paid credits." : "Not connected: no Runway API key is configured in this Vercel project. The storyboard below is a planning demo, not a rendered video."}</p><button className="primary" onClick={generateSceneVideo} disabled={!activeScene || videoBusy || !integrationStatus?.integrations.video.ready}>{videoBusy ? "Please wait…" : "Generate selected scene · 5 sec"}</button>{videoTaskId && <button className="secondary" onClick={checkVideoStatus} disabled={videoBusy}>Check generation status</button>}{videoStatus && <p role="status">{videoStatus}</p>}{videoUrl && <><video controls playsInline src={videoUrl} className="generatedVideo">Your browser does not support video playback.</video><a href={videoUrl} target="_blank" rel="noreferrer">Open generated clip</a></>}</div><div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
             <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button><button className="secondary" onClick={exportShotlist} disabled={!scenes.length}><Download size={15}/> Shotlist MD</button><button className="secondary" onClick={exportSubtitles} disabled={!scenes.length}><Download size={15}/> Subtitle SRT</button></div>
           </section>
         </div>
@@ -340,7 +347,7 @@ export default function Home() {
           {projects.length === 0 ? <p className="emptyState">No saved projects yet. Build a plan and tap “Save project”. Projects stay in this browser on this device.</p> : <div className="projectList">{projects.map((project) => <div className="projectItem" key={project.id}><button className="projectOpen" onClick={() => openProject(project)}><b>{project.name}</b><small>{project.format} · {project.duration} · {new Date(project.createdAt).toLocaleDateString()}</small></button><button className="iconButton" aria-label={`Delete ${project.name}`} onClick={() => deleteProject(project.id)}><Trash2 size={16}/></button></div>)}</div>}
         </section>
 
-        <div className="pipeline"><small>LIVE INTEGRATION STATUS</small><div><span>✦ <b>Brief & storyboard</b><em>{integrationStatus?.planner.available ? "Available · local templates" : statusUnavailable ? "Status unavailable" : "Checking…"}</em></span><span>▧ <b>Scene images</b><em>{integrationStatus?.integrations.images.ready ? "Connected" : "Not connected"}</em></span><span>♫ <b>Voice & sound</b><em>{integrationStatus?.integrations.voice.ready ? "Connected" : "Not connected"}</em></span><span>▣ <b>Final MP4 render</b><em>{integrationStatus?.integrations.rendering.ready ? "Connected" : "Not connected"}</em></span></div><p className="note">{integrationStatus?.integrations.text.ready ? `Text provider configured: ${integrationStatus.integrations.text.selectedProvider}.` : "Real AI text generation is not configured. This workspace currently uses local templates."} Image, voice, video and MP4 rendering remain unavailable until connected and tested.</p></div>
+        <div className="pipeline"><small>LIVE INTEGRATION STATUS</small><div><span>✦ <b>Brief & storyboard</b><em>{integrationStatus?.planner.available ? "Available · local templates" : statusUnavailable ? "Status unavailable" : "Checking…"}</em></span><span>▧ <b>Scene images</b><em>{integrationStatus?.integrations.images.ready ? "Connected" : "Not connected"}</em></span><span>♫ <b>Voice & sound</b><em>{integrationStatus?.integrations.voice.ready ? "Connected" : "Not connected"}</em></span><span>▣ <b>Final MP4 render</b><em>{integrationStatus?.integrations.rendering.ready ? "Connected" : "Not connected"}</em></span></div><p className="note">{integrationStatus?.integrations.text.ready ? `Text provider configured: ${integrationStatus.integrations.text.selectedProvider}.` : "AI script generation is not configured; storyboard text uses local templates."} Video: {integrationStatus?.integrations.video.ready ? "Runway key detected." : "Runway key missing."} Image generation, voice synthesis and final multi-scene MP4 rendering are not connected.</p></div>
         <footer>FRAMEFORGE STUDIO <span>Built for stories worth watching.</span><span>MVP 0.3.0 · Honest preview</span></footer>
       </div>
     </section>
