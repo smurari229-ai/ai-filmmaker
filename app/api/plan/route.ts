@@ -7,11 +7,15 @@ type PlanInput = {
   language: "Hindi" | "Hinglish" | "English";
   ratio: string;
   tone: string;
+  audience: string;
+  voiceStyle: string;
 };
 
 const allowedFormats = ["YouTube Short", "YouTube Video", "Product Advertisement", "Brand Film", "Explainer Video", "Documentary"];
 const allowedRatios = ["9:16 Vertical", "16:9 Horizontal", "1:1 Square"];
 const allowedTones = ["Cinematic", "Emotional", "Energetic", "Minimal", "Documentary", "Luxury", "Playful"];
+const allowedAudiences = ["Students", "Customers", "General Public"];
+const allowedVoiceStyles = ["Match Character", "Female", "Male", "Neutral"];
 const pick = (value: unknown, allowed: string[], fallback: string) => typeof value === "string" && allowed.includes(value) ? value : fallback;
 
 const copy = {
@@ -56,11 +60,32 @@ const keys = ["hook","context","tension","shift","solution","detail","result","c
 export async function POST(request: Request) {
   let raw: unknown;
   try {
-    const rawText = await request.text();
-    if (new TextEncoder().encode(rawText).byteLength > 12_000) {
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 12_000) {
       return NextResponse.json({ error: "Creative brief request is too large. Keep it under 12 KB." }, { status: 413 });
     }
-    raw = JSON.parse(rawText);
+    const reader = request.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    if (reader) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > 12_000) {
+          await reader.cancel();
+          return NextResponse.json({ error: "Creative brief request is too large. Keep it under 12 KB." }, { status: 413 });
+        }
+        chunks.push(value);
+      }
+    }
+    const bodyBytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    raw = JSON.parse(new TextDecoder().decode(bodyBytes));
   } catch {
     return NextResponse.json({ error: "Please send a valid JSON creative brief." }, { status: 400 });
   }
@@ -78,9 +103,11 @@ export async function POST(request: Request) {
   const durationMatch = durationValue.match(/^\s*(\d{1,3})\s*(?:seconds?)?\s*$/i);
   const durationSeconds = Math.min(180, Math.max(15, durationMatch ? Number(durationMatch[1]) : 60));
   const tone = pick(input.tone, allowedTones, "Cinematic");
+  const audience = pick(input.audience, allowedAudiences, "General Public");
+  const voiceStyle = pick(input.voiceStyle, allowedVoiceStyles, "Match Character");
   const format = pick(input.format, allowedFormats, "YouTube Short");
   const ratio = pick(input.ratio, allowedRatios, "9:16 Vertical");
-  const sceneCount = durationSeconds <= 30 ? 4 : durationSeconds <= 60 ? 6 : 8;
+  const sceneCount = durationSeconds <= 30 ? 4 : durationSeconds <= 60 ? 8 : durationSeconds <= 90 ? 9 : 12;
   const selected = copy[language];
   const words = prompt.replace(/[.,!?;:]/g, " ").split(/\s+/).filter(Boolean);
   const subject = words.slice(0, 12).join(" ");
@@ -99,19 +126,21 @@ export async function POST(request: Request) {
       title: titles[Math.round(index * (titles.length - 1) / (sceneCount - 1))],
       time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}–${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`,
       durationSeconds: end - start,
-      visual: `${visual} Subject: “${subject}”. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
+      visual: `${visual} Subject: “${subject}”. Audience: ${audience}. Visual tone: ${tone}. Format: ${format}; frame: ${ratio}. Keep the subject and visual style consistent across scenes.`,
       voice: selected.voice[Math.round(index * 7 / (sceneCount - 1))],
+      voiceDirection: voiceStyle === "Match Character" ? "Match the speaking character\u2019s established voice identity and keep it consistent across scenes." : `Use a ${voiceStyle.toLowerCase()} voice consistently across scenes.`,
+      audienceDirection: `Shape pacing, vocabulary and examples for ${audience.toLowerCase()}.`,
       mood: tone,
       shot: ["Wide establishing shot","Medium shot","Close-up","Tracking transition","Hero reveal","Detail montage","Result shot","Closing frame"][Math.round(index * 7 / (sceneCount - 1))],
       camera: cameraSet[Math.round(index * 7 / (sceneCount - 1))],
       movement: movementSet[Math.round(index * 7 / (sceneCount - 1))],
       audio: audioSet[Math.round(index * 7 / (sceneCount - 1))],
-      imagePrompt: `Create a ${tone.toLowerCase()} ${ratio.toLowerCase()} cinematic frame for: ${prompt.slice(0, 350)}. Scene beat: ${titles[Math.round(index * 7 / (sceneCount - 1))]}. Subject: ${subject}. Composition: ${cameraSet[Math.round(index * 7 / (sceneCount - 1))]}. Keep subject identity, wardrobe, props, lighting direction and color grade consistent with every other scene. No text, captions, logos or watermarks.`
+      imagePrompt: `Create a ${tone.toLowerCase()} ${ratio.toLowerCase()} cinematic frame for ${audience.toLowerCase()}: ${prompt.slice(0, 350)}. Scene beat: ${titles[Math.round(index * 7 / (sceneCount - 1))]}. Subject: ${subject}. Composition: ${cameraSet[Math.round(index * 7 / (sceneCount - 1))]}. Keep subject identity, wardrobe, props, lighting direction and color grade consistent with every other scene. No text, captions, logos or watermarks.`
     };
   });
 
   return NextResponse.json({
-    project: { prompt, format, durationSeconds, language, ratio, tone },
+    project: { prompt, format, durationSeconds, language, ratio, tone, audience, voiceStyle },
     scenes,
     planner: { mode: "local-template", label: "Local production planner", usesExternalAI: false },
     disclaimer: "This is a structured production outline generated with local templates. It is not AI-generated media, and no images, audio, or video files have been rendered."

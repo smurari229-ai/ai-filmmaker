@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Aperture, Clapperboard, Download, Film, Image as ImageIcon, Mic2, Play, Save, Sparkles, Trash2, WandSparkles } from "lucide-react";
+import FreeVideoRenderer from "./components/FreeVideoRenderer";
 
 type Scene = {
   id: string;
@@ -16,6 +17,18 @@ type Scene = {
   movement: string;
   audio: string;
   imagePrompt: string;
+  voiceDirection?: string;
+  audienceDirection?: string;
+};
+type IntegrationStatus = {
+  planner: { available: boolean; usesExternalAI: boolean };
+  integrations: {
+    text: { selectedProvider: string | null; configured: boolean; ready: boolean };
+    images: { configured: boolean; ready: boolean };
+    voice: { configured: boolean; ready: boolean };
+    video: { configured: boolean; ready: boolean };
+    rendering: { configured: boolean; ready: boolean };
+  };
 };
 type Project = {
   id: string;
@@ -27,9 +40,25 @@ type Project = {
   language: string;
   ratio: string;
   tone: string;
+  audience?: string;
+  voiceStyle?: string;
   scenes: Scene[];
 };
 const STORAGE_KEY = "frameforge.projects.v1";
+
+function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  // Give the browser time to start the download before releasing the object URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
@@ -38,6 +67,8 @@ export default function Home() {
   const [language, setLanguage] = useState("Hindi");
   const [ratio, setRatio] = useState("9:16 Vertical");
   const [tone, setTone] = useState("Cinematic");
+  const [audience, setAudience] = useState("General Public");
+  const [voiceStyle, setVoiceStyle] = useState("Match Character");
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [active, setActive] = useState(0);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -45,14 +76,53 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [currentProjectId, setCurrentProjectId] = useState("");
+  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setProjects(JSON.parse(raw) as Project[]);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) throw new Error("Saved project data is not a list.");
+      const validProjects = parsed.filter((item): item is Project => {
+        if (!item || typeof item !== "object") return false;
+        const project = item as Partial<Project>;
+        return typeof project.id === "string"
+          && typeof project.name === "string"
+          && typeof project.createdAt === "string"
+          && typeof project.prompt === "string"
+          && typeof project.format === "string"
+          && typeof project.duration === "string"
+          && typeof project.language === "string"
+          && typeof project.ratio === "string"
+          && typeof project.tone === "string"
+          && Array.isArray(project.scenes)
+          && project.scenes.every((scene) => scene && typeof scene.id === "string"
+            && typeof scene.title === "string"
+            && typeof scene.time === "string"
+            && typeof scene.durationSeconds === "number"
+            && typeof scene.voice === "string");
+      }).slice(0, 30);
+      setProjects(validProjects);
+      if (validProjects.length !== parsed.length) {
+        setMessage("Some invalid saved entries were skipped. Your valid projects are still available.");
+      }
     } catch {
-      setError("Saved projects could not be read from this browser.");
+      setError("Saved projects could not be read safely. Create a new project or export plans regularly.");
     }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/status", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Status request failed");
+        return await response.json() as IntegrationStatus;
+      })
+      .then((status) => setIntegrationStatus(status))
+      .catch(() => { if (!controller.signal.aborted) setStatusUnavailable(true); });
+    return () => controller.abort();
   }, []);
 
   const activeScene = scenes[active];
@@ -70,7 +140,7 @@ export default function Home() {
       const response = await fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, format, duration, language, ratio, tone })
+        body: JSON.stringify({ prompt, format, duration, language, ratio, tone, audience, voiceStyle })
       });
       const data = await response.json() as { scenes?: Scene[]; error?: string };
       if (!response.ok || !data.scenes) throw new Error(data.error || "Could not create the production plan.");
@@ -94,7 +164,7 @@ export default function Home() {
       id: currentProjectId || (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())),
       name: projectName,
       createdAt: new Date().toISOString(),
-      prompt, format, duration, language, ratio, tone, scenes
+      prompt, format, duration, language, ratio, tone, audience, voiceStyle, scenes
     };
     const next = [project, ...projects.filter((item) => item.id !== project.id)].slice(0, 30);
     try {
@@ -115,6 +185,8 @@ export default function Home() {
     setLanguage(project.language);
     setRatio(project.ratio);
     setTone(project.tone);
+    setAudience(project.audience || "General Public");
+    setVoiceStyle(project.voiceStyle || "Match Character");
     setScenes(project.scenes);
     setCurrentProjectId(project.id);
     setActive(0);
@@ -136,10 +208,8 @@ export default function Home() {
 
   const exportShotlist = () => {
     if (!scenes.length) return;
-    const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-shotlist.md"; anchor.click(); URL.revokeObjectURL(url);
+    const lines = [`# ${projectName}`, "", `**Format:** ${format} | **Duration:** ${duration} | **Language:** ${language} | **Ratio:** ${ratio} | **Tone:** ${tone} | **Audience:** ${audience} | **Voice:** ${voiceStyle}`, "", "## Creative brief", prompt, "", "## Scene-by-scene production plan", ...scenes.flatMap((scene, index) => [`### Scene ${index + 1}: ${scene.title} (${scene.time})`, `- Shot: ${scene.shot}`, `- Camera: ${scene.camera}`, `- Movement: ${scene.movement}`, `- Visual direction: ${scene.visual}`, `- Image prompt draft: ${scene.imagePrompt}`, `- Voiceover draft: ${scene.voice}`, `- Voice direction: ${scene.voiceDirection || voiceStyle}`, `- Audience direction: ${scene.audienceDirection || audience}`, `- Sound direction: ${scene.audio}`, ""]), "## Production note", "This is a locally generated planning document. It contains no generated images, recorded audio, licensed music or rendered video."];
+    downloadTextFile("frameforge-shotlist.md", lines.join("\n"), "text/markdown;charset=utf-8");
   };
 
   const exportSubtitles = () => {
@@ -156,9 +226,7 @@ export default function Home() {
       cursor += scene.durationSeconds;
       return `${index + 1}\n${stamp(start)} --> ${stamp(cursor)}\n${scene.voice}\n`;
     });
-    const blob = new Blob([entries.join("\n")], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "frameforge-subtitle-draft.srt"; anchor.click(); URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-subtitle-draft.srt", entries.join("\n"), "text/plain;charset=utf-8");
   };
 
   const exportPlan = () => {
@@ -167,17 +235,11 @@ export default function Home() {
       app: "FrameForge",
       version: "0.3.0",
       exportedAt: new Date().toISOString(),
-      project: { prompt, format, duration, language, ratio, tone },
+      project: { prompt, format, duration, language, ratio, tone, audience, voiceStyle },
       scenes,
       note: "Local production outline only. No AI-generated media or rendered MP4 is included."
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "frameforge-project.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile("frameforge-project.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
   };
 
   return <main className="shell">
@@ -191,7 +253,7 @@ export default function Home() {
       <div className="sideBottom"><div className="plan"><b><Sparkles size={14}/> Creator workspace</b><p>Plan, save and export your video production briefs.</p><small>Free local workspace</small></div><div className="user"><span>M</span><div><b>My Workspace</b><small>Browser storage</small></div></div></div>
     </aside>
     <section className="main">
-      <header className="topbar">Workspace <span>/</span> <b>Video Studio</b><label>● LOCAL PLANNER</label></header>
+      <header className="topbar">Workspace <span>/</span> <b>Video Studio</b><label>● STORYBOARD MVP · FREE MODE · NO PAID API</label></header>
       <div className="content">
         <div className="heading"><div><small>✦ YOUR CREATIVE WORKSPACE</small><h1>Turn ideas into <em>cinema.</em></h1><p>Build a structured production plan, save it and export it.</p></div><span className="tag">FRAMEFORGE　·　MVP 0.3</span></div>
         <div className="grid">
@@ -205,17 +267,17 @@ export default function Home() {
               <div><label htmlFor="duration">DURATION</label><select id="duration" value={duration} onChange={(e) => setDuration(e.target.value)}><option>30 seconds</option><option>60 seconds</option><option>90 seconds</option><option>120 seconds</option><option>180 seconds</option></select></div>
               <div><label htmlFor="language">LANGUAGE</label><select id="language" value={language} onChange={(e) => setLanguage(e.target.value)}><option>Hindi</option><option>Hinglish</option><option>English</option></select></div>
               <div><label htmlFor="ratio">ASPECT RATIO</label><select id="ratio" value={ratio} onChange={(e) => setRatio(e.target.value)}><option>9:16 Vertical</option><option>16:9 Horizontal</option><option>1:1 Square</option></select></div>
-              <div className="wide"><label htmlFor="tone">VISUAL TONE</label><select id="tone" value={tone} onChange={(e) => setTone(e.target.value)}><option>Cinematic</option><option>Emotional</option><option>Energetic</option><option>Minimal</option><option>Documentary</option><option>Luxury</option><option>Playful</option></select></div>
+              <div><label htmlFor="audience">TARGET AUDIENCE</label><select id="audience" value={audience} onChange={(e) => setAudience(e.target.value)}><option>General Public</option><option>Students</option><option>Customers</option></select></div><div><label htmlFor="voiceStyle">VOICE DIRECTION</label><select id="voiceStyle" value={voiceStyle} onChange={(e) => setVoiceStyle(e.target.value)}><option>Match Character</option><option>Female</option><option>Male</option><option>Neutral</option></select></div><div className="wide"><label htmlFor="tone">VISUAL TONE</label><select id="tone" value={tone} onChange={(e) => setTone(e.target.value)}><option>Cinematic</option><option>Emotional</option><option>Energetic</option><option>Minimal</option><option>Documentary</option><option>Luxury</option><option>Playful</option></select></div>
             </div>
             <button className="primary" onClick={generatePlan} disabled={busy}><WandSparkles size={17}/>{busy ? "Building your plan..." : "Build production plan"}<span>→</span></button>
-            <p className="note">Uses a local structured template. No external AI API, paid service or media generation is connected.</p>
+            <p className="note">This button creates a storyboard using local templates only. It does not create images, voice or a finished video.</p>
             {error && <p className="statusError" role="alert">{error}</p>}
             {message && <p className="statusMessage" role="status">{message}</p>}
           </section>
           <section className="panel">
             <div className="panelHead"><h2><i>02</i> Production preview</h2><small className="green">● PLAN STATUS</small></div>
-            <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{scenes.length ? "PRODUCTION PLAN READY" : "YOUR STORY STARTS HERE"}</b><small>{scenes.length ? `${scenes.length} scenes · Outline only` : "Describe an idea to get started"}</small></div><small className="corner">NO VIDEO RENDERED</small></div>
-            <div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
+            <div className="screen"><div className="screenGrid"/><div className="screenCenter"><span><Play size={22} fill="currentColor"/></span><b>{scenes.length ? "STORYBOARD READY" : "YOUR STORY STARTS HERE"}</b><small>{scenes.length ? `${scenes.length} scenes · Storyboard only` : "Describe an idea to get started"}</small></div><small className="corner">{"NO FULL VIDEO YET"}</small></div>
+            <div className="videoGeneration"><b>₹0 FREE MODE</b><p>Paid video APIs are switched off. This version creates your storyboard without paid API calls. Browser voice preview is available below; free multi-scene video rendering is the next build step. No API key or payment is needed.</p></div><div className="meta"><div><small>FORMAT</small><b>{ratio}</b></div><div><small>LANGUAGE</small><b>{language}</b></div><div><small>RUNTIME</small><b>{duration}</b></div></div>
             <div className="actionRow"><button className="secondary" onClick={saveProject} disabled={!scenes.length}><Save size={15}/> Save project</button><button className="secondary" onClick={exportPlan} disabled={!scenes.length}><Download size={15}/> Export JSON</button><button className="secondary" onClick={exportShotlist} disabled={!scenes.length}><Download size={15}/> Shotlist MD</button><button className="secondary" onClick={exportSubtitles} disabled={!scenes.length}><Download size={15}/> Subtitle SRT</button></div>
           </section>
         </div>
@@ -224,16 +286,18 @@ export default function Home() {
           <div className="storyHead"><div><small>✦ PRODUCTION BLUEPRINT</small><h2>Scene breakdown <span>{scenes.length} scenes</span></h2></div><button onClick={exportPlan}><Download size={15}/> Export plan</button></div>
           <div className="storyGrid">
             <div className="sceneList">{scenes.map((scene, index) => <button key={scene.id} className={active === index ? "selected" : ""} onClick={() => setActive(index)}><span className="sceneNo">{String(index + 1).padStart(2, "0")}</span><span><b>{scene.title}</b><small>{scene.time}</small></span><span>›</span></button>)}</div>
-            {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><small>MOOD: {activeScene.mood} · Draft narration, not audio</small></div><div className="productionNotes"><b>CAMERA & MOVEMENT</b><p>{activeScene.camera} · {activeScene.movement}</p><b>IMAGE PROMPT DRAFT</b><p>{activeScene.imagePrompt}</p><b>SOUND DIRECTION</b><p>{activeScene.audio}</p></div></div></div>}
+            {activeScene && <div className="sceneDetail"><div className="art"><small>SCENE {String(active + 1).padStart(2, "0")} · {activeScene.shot}</small><strong>{activeScene.title.toUpperCase()}</strong><span>{activeScene.time} · {activeScene.durationSeconds}s</span></div><div className="detailText"><small>SHOT DIRECTION</small><h3>{activeScene.title}</h3><p>{activeScene.visual}</p><div className="voice"><b>◖ SAMPLE VOICEOVER · {language}</b><p>“{activeScene.voice}”</p><button className="secondary" onClick={() => { if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(activeScene.voice); utterance.lang = language === "English" ? "en-IN" : "hi-IN"; window.speechSynthesis.speak(utterance); } else { setError("This browser does not support built-in voice playback."); } }}>Play free browser voice preview</button><small>MOOD: {activeScene.mood} · Browser preview only; no audio file is generated</small><small>{activeScene.voiceDirection || "Voice direction: match the character."} {activeScene.audienceDirection || ""}</small></div><div className="productionNotes"><b>CAMERA & MOVEMENT</b><p>{activeScene.camera} · {activeScene.movement}</p><b>IMAGE PROMPT DRAFT</b><p>{activeScene.imagePrompt}</p><b>SOUND DIRECTION</b><p>{activeScene.audio}</p></div></div></div>}
           </div>
         </section>}
+
+        {scenes.length > 0 && <FreeVideoRenderer scenes={scenes} ratio={ratio} />}
 
         <section className="projectsSection">
           <div className="storyHead"><div><small>✦ YOUR WORK</small><h2>Saved projects <span>{projects.length} / 30</span></h2></div></div>
           {projects.length === 0 ? <p className="emptyState">No saved projects yet. Build a plan and tap “Save project”. Projects stay in this browser on this device.</p> : <div className="projectList">{projects.map((project) => <div className="projectItem" key={project.id}><button className="projectOpen" onClick={() => openProject(project)}><b>{project.name}</b><small>{project.format} · {project.duration} · {new Date(project.createdAt).toLocaleDateString()}</small></button><button className="iconButton" aria-label={`Delete ${project.name}`} onClick={() => deleteProject(project.id)}><Trash2 size={16}/></button></div>)}</div>}
         </section>
 
-        <div className="pipeline"><small>PRODUCTION PIPELINE</small><div><span>✦ <b>Brief & storyboard</b><em>Local planner available</em></span><span>▧ <b>Scene images</b><em>Not connected</em></span><span>♫ <b>Voice & sound</b><em>Not connected</em></span><span>▣ <b>Final MP4 render</b><em>Not connected</em></span></div></div>
+        <div className="pipeline"><small>LIVE INTEGRATION STATUS</small><div><span>✦ <b>Brief & storyboard</b><em>{integrationStatus?.planner.available ? "Available · local templates" : statusUnavailable ? "Status unavailable" : "Checking…"}</em></span><span>▧ <b>Scene images</b><em>{integrationStatus?.integrations.images.ready ? "Connected" : "Not connected"}</em></span><span>♫ <b>Voice & sound</b><em>{integrationStatus?.integrations.voice.ready ? "Connected" : "Not connected"}</em></span><span>▣ <b>Final MP4 render</b><em>{integrationStatus?.integrations.rendering.ready ? "Connected" : "Not connected"}</em></span></div><p className="note">{integrationStatus?.integrations.text.ready ? `Text provider configured: ${integrationStatus.integrations.text.selectedProvider}.` : "AI script generation is not configured; storyboard text uses local templates."} Paid video APIs are disabled in ₹0 mode. Browser voice preview is local to your device; image generation and final multi-scene video rendering are not connected yet.</p></div>
         <footer>FRAMEFORGE STUDIO <span>Built for stories worth watching.</span><span>MVP 0.3.0 · Honest preview</span></footer>
       </div>
     </section>
